@@ -1782,13 +1782,19 @@
       let [x0, y0, x1, y1] = lb.box.map((v, i) => v * (i % 2 === 0 ? SVG_W : SVG_H));
       const isVert = Boolean(lb.vert);
 
+      const fontSize = text.length > 18 ? 10.5 : 11.5;
+      const minSpan = Math.round(text.length * (fontSize * 0.61) + 15);
+      const bw = Math.max(isVert ? 19 : minSpan, x1 - x0);
+      const bh = Math.max(isVert ? minSpan : 19, y1 - y0);
+      let bx0 = (x0 + x1) / 2 - bw / 2;
+      let by0 = (y0 + y1) / 2 - bh / 2;
+
       for (let step = 0; step < 3; step++) {
-        const hit = occupiedBoxes.some(ob => !(x1 < ob[0] || x0 > ob[2] || y1 < ob[1] || y0 > ob[3]));
+        const hit = occupiedBoxes.some(ob => !(bx0 + bw < ob[0] || bx0 > ob[2] || by0 + bh < ob[1] || by0 > ob[3]));
         if (!hit) break;
-        y0 -= 21;
-        y1 -= 21;
+        by0 -= 21;
       }
-      occupiedBoxes.push([x0, y0, x1, y1]);
+      occupiedBoxes.push([bx0, by0, bx0 + bw, by0 + bh]);
 
       if (lb.leader && lb.leader.length >= 2) {
         const ptsStr = lb.leader.map(p => `${(p[0] * SVG_W).toFixed(1)},${(p[1] * SVG_H).toFixed(1)}`).join(' ');
@@ -1807,14 +1813,12 @@
         }));
       }
 
-      const bw = Math.max(isVert ? 19 : 76, x1 - x0);
-      const bh = Math.max(isVert ? 76 : 19, y1 - y0);
-      const cx = x0 + bw / 2;
-      const cy = y0 + bh / 2;
+      const cx = bx0 + bw / 2;
+      const cy = by0 + bh / 2;
 
       parent.appendChild(createSvgEl('rect', {
-        x: x0,
-        y: y0,
+        x: bx0,
+        y: by0,
         width: bw,
         height: bh,
         rx: 3,
@@ -1825,8 +1829,8 @@
 
       // Color swatch bar on the leading edge of the label box matching the pipe color
       parent.appendChild(createSvgEl('rect', {
-        x: x0,
-        y: y0,
+        x: bx0,
+        y: by0,
         width: isVert ? bw : 4.5,
         height: isVert ? 4.5 : bh,
         rx: 1.5,
@@ -1834,17 +1838,17 @@
       }));
 
       const txtEl = createSvgEl('text', {
-        x: isVert ? cx : cx + 2,
-        y: isVert ? cy + 2 : cy,
+        x: isVert ? cx : cx + 2.2,
+        y: isVert ? cy + 2.2 : cy,
         fill: textColor,
         'font-family': 'Arial, Helvetica, sans-serif',
-        'font-size': text.length > 18 ? 10.5 : 11.5,
+        'font-size': fontSize,
         'font-weight': '700',
         'text-anchor': 'middle',
         'dominant-baseline': 'central',
       });
       if (isVert) {
-        txtEl.setAttribute('transform', `rotate(-90 ${cx.toFixed(1)} ${(cy + 2).toFixed(1)})`);
+        txtEl.setAttribute('transform', `rotate(-90 ${cx.toFixed(1)} ${(cy + 2.2).toFixed(1)})`);
       }
       txtEl.textContent = text;
       parent.appendChild(txtEl);
@@ -1871,6 +1875,7 @@
 
       if (el('mobOrigBtn')) el('mobOrigBtn').classList.toggle('orig-active', state.crossCheckOrig);
 
+      let renderedLabelBoxes = [];
       // When Cross-Checking Original Sheet or Peeking Clean P&ID, do not draw vector pipes on top of the image
       if (!state.crossCheckOrig && !state.cleanPidPeek) {
         const spData = spec.subsys_page ? INDEX.subsys_pages[String(spec.subsys_page)] : null;
@@ -1936,23 +1941,31 @@
               if (!sdata) return;
               const subColor = sdata.hex || SUBSYS_PALETTE[sIdx % SUBSYS_PALETTE.length];
               for (const lb of (sdata.labels || [])) {
-                appendLabelBox(svg, lb, `SUBSYS: ${subCode}`, subColor, '#9a3412', 'rgba(255, 237, 213, 0.92)', occupiedBoxes);
+                appendLabelBox(svg, lb, subCode, subColor, '#9a3412', 'rgba(255, 237, 213, 0.92)', occupiedBoxes);
               }
             });
           }
         }
+        renderedLabelBoxes = occupiedBoxes;
       }
 
       // 4) PULSING LOCATOR HALOS AROUND SEARCHED LABELS
       if (state.showLocator && !state.cleanPidPeek) {
-        for (const lb of (spec.labelBoxes || [])) {
-          const [x0, y0, x1, y1] = lb.box;
-          const pad = 7;
+        const haloBoxes = renderedLabelBoxes.length
+          ? renderedLabelBoxes
+          : (spec.labelBoxes || []).map(lb => [
+              lb.box[0] * SVG_W,
+              lb.box[1] * SVG_H,
+              lb.box[2] * SVG_W,
+              lb.box[3] * SVG_H,
+            ]);
+        for (const [hx0, hy0, hx1, hy1] of haloBoxes) {
+          const pad = 6;
           svg.appendChild(createSvgEl('rect', {
-            x: x0 * SVG_W - pad,
-            y: y0 * SVG_H - pad,
-            width: Math.max(24, (x1 - x0) * SVG_W) + pad * 2,
-            height: Math.max(20, (y1 - y0) * SVG_H) + pad * 2,
+            x: hx0 - pad,
+            y: hy0 - pad,
+            width: Math.max(24, hx1 - hx0) + pad * 2,
+            height: Math.max(20, hy1 - hy0) + pad * 2,
             rx: 5,
             class: 'locator-halo',
           }));
