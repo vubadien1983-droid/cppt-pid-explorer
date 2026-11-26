@@ -899,6 +899,126 @@
 
     const el = (id) => document.getElementById(id);
 
+    // Distinct Color System:
+    // - Subsystems use Safety Orange / Amber hues (#f97316, #d97706, #ea580c)
+    // - Hydrotest Boundary Flags use Signal Red (#ef4444)
+    // - Hydrotest Test Packs use a 28-color high-contrast jewel palette (completely disjoint from Orange & Red)
+    const SUBSYS_PALETTE = ['#f97316', '#d97706', '#ea580c', '#b45309', '#f59e0b'];
+    const BOUNDARY_FLAG_COLOR = '#ef4444';
+    const TP_PALETTE = [
+      '#2563eb', // 1. Royal Blue
+      '#059669', // 2. Emerald Green
+      '#9333ea', // 3. Vivid Purple
+      '#0891b2', // 4. Deep Cyan
+      '#db2777', // 5. Magenta Rose
+      '#4f46e5', // 6. Indigo
+      '#65a30d', // 7. Olive Lime
+      '#c026d3', // 8. Fuchsia
+      '#0284c7', // 9. Ocean Blue
+      '#0d9488', // 10. Teal
+      '#7c3aed', // 11. Violet
+      '#15803d', // 12. Forest Green
+      '#1d4ed8', // 13. Cobalt Blue
+      '#a21caf', // 14. Deep Plum
+      '#475569', // 15. Slate Steel
+      '#0369a1', // 16. Cerulean
+      '#047857', // 17. Pine Green
+      '#6d28d9', // 18. Deep Violet
+      '#0e7490', // 19. Dark Cyan
+      '#0c4a6e', // 20. Midnight Blue
+      '#3730a3', // 21. Deep Indigo
+      '#4d7c0f', // 22. Moss Green
+      '#86198f', // 23. Mulberry
+      '#1e40af', // 24. Navy Blue
+      '#115e59', // 25. Deep Teal
+      '#5b21b6', // 26. Royal Violet
+      '#166534', // 27. Hunter Green
+      '#7e22ce', // 28. Grape Purple
+    ];
+
+    function assignDistinctColors() {
+      if (!INDEX) return;
+      // 1) Assign Subsystems distinct Safety Orange color (disjoint from all TP colors)
+      const subCodes = Object.keys(INDEX.subsystems || {}).sort();
+      subCodes.forEach((sc) => {
+        INDEX.subsystems[sc].hex = SUBSYS_PALETTE[0];
+      });
+      for (const spData of Object.values(INDEX.subsys_pages || {})) {
+        const pageSubCodes = Object.keys(spData.subsystems || {}).sort();
+        pageSubCodes.forEach((sc, i) => {
+          spData.subsystems[sc].hex = SUBSYS_PALETTE[i % SUBSYS_PALETTE.length];
+        });
+      }
+
+      // 2) Build adjacency graph of Test Packs (same P&ID page + same Subsystem)
+      //    so no two Test Packs on the same page or within the same subsystem share a color
+      const pageNeighbors = {};
+      const subNeighbors = {};
+      for (const tc of Object.keys(INDEX.tps || {})) {
+        pageNeighbors[tc] = new Set();
+        subNeighbors[tc] = new Set();
+      }
+      for (const hpData of Object.values(INDEX.hydro_pages || {})) {
+        const tpsOnPage = Object.keys(hpData.tps || {}).sort();
+        for (let i = 0; i < tpsOnPage.length; i++) {
+          for (let j = i + 1; j < tpsOnPage.length; j++) {
+            const a = tpsOnPage[i], b = tpsOnPage[j];
+            if (pageNeighbors[a]) pageNeighbors[a].add(b);
+            if (pageNeighbors[b]) pageNeighbors[b].add(a);
+          }
+        }
+      }
+      for (const sObj of Object.values(INDEX.subsystems || {})) {
+        const tpsInSub = (sObj.tps || []).slice().sort();
+        for (let i = 0; i < tpsInSub.length; i++) {
+          for (let j = i + 1; j < tpsInSub.length; j++) {
+            const a = tpsInSub[i], b = tpsInSub[j];
+            if (subNeighbors[a]) subNeighbors[a].add(b);
+            if (subNeighbors[b]) subNeighbors[b].add(a);
+          }
+        }
+      }
+
+      // DSATUR graph coloring: HARD constraint = no two Test Packs on the same P&ID sheet share a color;
+      // SOFT preference = minimize color reuse inside the same Subsystem.
+      const assignedIdx = {};
+      const allTpCodes = Object.keys(INDEX.tps || {}).sort();
+      const unassigned = new Set(allTpCodes);
+      while (unassigned.size) {
+        let best = null, bestSat = -1, bestDeg = -1;
+        for (const tc of unassigned) {
+          const sat = new Set();
+          for (const nb of pageNeighbors[tc]) if (assignedIdx[nb] !== undefined) sat.add(assignedIdx[nb]);
+          const deg = pageNeighbors[tc].size;
+          if (sat.size > bestSat || (sat.size === bestSat && deg > bestDeg)) {
+            best = tc; bestSat = sat.size; bestDeg = deg;
+          }
+        }
+        const usedOnPage = new Set();
+        for (const nb of pageNeighbors[best]) if (assignedIdx[nb] !== undefined) usedOnPage.add(assignedIdx[nb]);
+        const subCount = {};
+        for (const nb of subNeighbors[best]) {
+          const c = assignedIdx[nb];
+          if (c !== undefined) subCount[c] = (subCount[c] || 0) + 1;
+        }
+        let cands = [];
+        for (let c = 0; c < TP_PALETTE.length; c++) if (!usedOnPage.has(c)) cands.push(c);
+        if (!cands.length) cands = TP_PALETTE.map((_, c) => c);
+        cands.sort((a, b) => (subCount[a] || 0) - (subCount[b] || 0) || a - b);
+        assignedIdx[best] = cands[0];
+        INDEX.tps[best].hex = TP_PALETTE[cands[0]];
+        unassigned.delete(best);
+      }
+
+      for (const hpData of Object.values(INDEX.hydro_pages || {})) {
+        for (const [tc, tdata] of Object.entries(hpData.tps || {})) {
+          if (INDEX.tps[tc]?.hex) {
+            tdata.hex = INDEX.tps[tc].hex;
+          }
+        }
+      }
+    }
+
     async function init() {
       el('loadingPill').textContent = 'Loading P&ID database...';
       el('loadingPill').classList.add('show');
@@ -909,6 +1029,7 @@
           HAS_LOCAL_API = true;
         }
         INDEX = await res.json();
+        assignDistinctColors();
 
         fetch('/api/index', { method: 'HEAD' }).then(r => { if (r.ok) HAS_LOCAL_API = true; }).catch(() => {});
         fetch('./data/page_tags.json').then(r => r.ok ? r.json() : null).then(d => { PAGE_TAGS = d; }).catch(() => {});
@@ -1396,28 +1517,35 @@
         const tpObj = INDEX.tps[tgt.code];
         const parentSub = tpObj?.subsys;
         const subObj = parentSub ? INDEX.subsystems[parentSub] : null;
-        if (parentSub && subObj) {
-          bar.classList.add('visible');
-          const lbl = document.createElement('span');
-          lbl.className = 'subbar-label';
-          lbl.textContent = `Parent Subsystem ${parentSub}${subObj.desc ? ' (' + subObj.desc + ')' : ''}:`;
-          bar.appendChild(lbl);
+        bar.classList.add('visible');
 
+        const tpBadge = document.createElement('span');
+        tpBadge.className = 'chip active';
+        tpBadge.style.cursor = 'default';
+        tpBadge.innerHTML = `<span class="chip-dot" style="background:${tpObj?.hex || '#2563eb'}"></span>Test Pack: ${tgt.code}`;
+        bar.appendChild(tpBadge);
+
+        if (parentSub && subObj) {
           const openSubBtn = document.createElement('button');
           openSubBtn.className = 'chip';
-          openSubBtn.innerHTML = `<span class="chip-dot" style="background:${subObj.hex}"></span>View Full ${parentSub} (${subObj.tps.length} TPs)`;
+          openSubBtn.style.cssText = 'border-color:#f97316;background:rgba(249,115,22,0.14);color:#fed7aa;';
+          openSubBtn.innerHTML = `<span class="chip-dot" style="background:${subObj.hex}"></span>Subsystem: ${parentSub} (View All ${subObj.tps.length} TPs)`;
           openSubBtn.onclick = () => selectTarget('subsys', parentSub);
           bar.appendChild(openSubBtn);
-        } else {
-          bar.classList.remove('visible');
         }
       } else if (tgt.type === 'subsys') {
         const subObj = INDEX.subsystems[tgt.code];
         if (subObj && subObj.tps.length > 0 && state.mode !== 'subsys') {
           bar.classList.add('visible');
+          const subBadge = document.createElement('span');
+          subBadge.className = 'chip';
+          subBadge.style.cssText = 'border-color:#f97316;background:rgba(249,115,22,0.16);color:#fed7aa;font-weight:700;cursor:default;';
+          subBadge.innerHTML = `<span class="chip-dot" style="background:${subObj.hex || '#f97316'}"></span>Subsystem: ${tgt.code}`;
+          bar.appendChild(subBadge);
+
           const lbl = document.createElement('span');
           lbl.className = 'subbar-label';
-          lbl.textContent = `${tgt.code}${subObj.desc ? ' (' + subObj.desc + ')' : ''} — Filter Test Packages:`;
+          lbl.textContent = 'Test Packs:';
           bar.appendChild(lbl);
 
           const allChip = document.createElement('button');
@@ -1431,7 +1559,7 @@
             const c = document.createElement('button');
             c.className = 'chip' + (tgt.tpFilter === tpCode ? ' active' : '');
             const shortName = tpCode.replace(`TP-${tgt.code}-`, '');
-            c.innerHTML = `<span class="chip-dot" style="background:${tObj?.hex || '#f43f5e'}"></span>${shortName}`;
+            c.innerHTML = `<span class="chip-dot" style="background:${tObj?.hex || '#2563eb'}"></span>${shortName}`;
             c.title = tpCode;
             c.onclick = () => { state.target.tpFilter = tpCode; updateUrlHash(); recomputeMatchedPages(true); };
             bar.appendChild(c);
@@ -1440,7 +1568,7 @@
           bar.classList.add('visible');
           const lbl = document.createElement('span');
           lbl.className = 'subbar-label';
-          lbl.innerHTML = `Subsystem <b>${tgt.code}</b> — ${subObj.desc}`;
+          lbl.innerHTML = `<span class="chip-dot" style="display:inline-block;vertical-align:middle;margin-right:6px;background:${subObj.hex || '#f97316'}"></span>Subsystem <b>${tgt.code}</b> — ${subObj.desc}`;
           bar.appendChild(lbl);
         } else {
           bar.classList.remove('visible');
@@ -1467,14 +1595,15 @@
           for (const s of subs) {
             const c = document.createElement('button');
             c.className = 'chip' + (tgt.tpFilter === s ? ' active' : '');
-            c.innerHTML = `<span class="chip-dot" style="background:${INDEX.subsystems[s]?.hex || '#f97316'}"></span>${s}`;
+            const sHex = INDEX.subsys_pages[String(sp)]?.subsystems?.[s]?.hex || INDEX.subsystems[s]?.hex || '#f97316';
+            c.innerHTML = `<span class="chip-dot" style="background:${sHex}"></span>SUB: ${s}`;
             c.onclick = () => { state.target.tpFilter = s; recomputeMatchedPages(false); };
             bar.appendChild(c);
           }
           for (const t of tps) {
             const c = document.createElement('button');
             c.className = 'chip' + (tgt.tpFilter === t ? ' active' : '');
-            c.innerHTML = `<span class="chip-dot" style="background:${INDEX.tps[t]?.hex || '#f43f5e'}"></span>${t}`;
+            c.innerHTML = `<span class="chip-dot" style="background:${INDEX.tps[t]?.hex || '#2563eb'}"></span>${t}`;
             c.onclick = () => { state.target.tpFilter = t; recomputeMatchedPages(false); };
             bar.appendChild(c);
           }
@@ -1609,8 +1738,8 @@
           parent.appendChild(createSvgEl('polygon', {
             points: ptsStr,
             class: className,
-            stroke,
-            fill: g.f || stroke,
+            stroke: overrideColor || stroke,
+            fill: overrideColor || g.f || stroke,
             'stroke-width': sw,
           }));
         } else {
@@ -1666,20 +1795,20 @@
         parent.appendChild(createSvgEl('polyline', {
           points: ptsStr,
           fill: 'none',
-          stroke: '#dc2626',
-          'stroke-width': 1.8,
+          stroke: borderColor,
+          'stroke-width': 1.9,
         }));
         const tip = lb.leader[0];
         parent.appendChild(createSvgEl('circle', {
           cx: tip[0] * SVG_W,
           cy: tip[1] * SVG_H,
-          r: 3.5,
-          fill: '#dc2626',
+          r: 3.6,
+          fill: borderColor,
         }));
       }
 
-      const bw = Math.max(isVert ? 19 : 72, x1 - x0);
-      const bh = Math.max(isVert ? 72 : 19, y1 - y0);
+      const bw = Math.max(isVert ? 19 : 76, x1 - x0);
+      const bh = Math.max(isVert ? 76 : 19, y1 - y0);
       const cx = x0 + bw / 2;
       const cy = y0 + bh / 2;
 
@@ -1688,15 +1817,25 @@
         y: y0,
         width: bw,
         height: bh,
-        rx: 2.5,
+        rx: 3,
         fill: fillBg,
         stroke: borderColor,
-        'stroke-width': 1.6,
+        'stroke-width': 1.8,
+      }));
+
+      // Color swatch bar on the leading edge of the label box matching the pipe color
+      parent.appendChild(createSvgEl('rect', {
+        x: x0,
+        y: y0,
+        width: isVert ? bw : 4.5,
+        height: isVert ? 4.5 : bh,
+        rx: 1.5,
+        fill: borderColor,
       }));
 
       const txtEl = createSvgEl('text', {
-        x: cx,
-        y: cy,
+        x: isVert ? cx : cx + 2,
+        y: isVert ? cy + 2 : cy,
         fill: textColor,
         'font-family': 'Arial, Helvetica, sans-serif',
         'font-size': text.length > 18 ? 10.5 : 11.5,
@@ -1705,7 +1844,7 @@
         'dominant-baseline': 'central',
       });
       if (isVert) {
-        txtEl.setAttribute('transform', `rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})`);
+        txtEl.setAttribute('transform', `rotate(-90 ${cx.toFixed(1)} ${(cy + 2).toFixed(1)})`);
       }
       txtEl.textContent = text;
       parent.appendChild(txtEl);
@@ -1738,64 +1877,68 @@
         const hpData = spec.hydro_page ? INDEX.hydro_pages[String(spec.hydro_page)] : null;
         const occupiedBoxes = [];
 
-        // 1) SUBSYSTEM MARKUP LAYER
+        // 1) SUBSYSTEM MARKUP LAYER (Dedicated Safety Orange / Amber Corridor, disjoint from all Test Pack colors)
         if (state.mode !== 'hydro' && spData && spec.subsystems.length) {
           const isCorridor = state.mode === 'both' && spec.tps.length > 0;
-          for (const subCode of spec.subsystems) {
+          spec.subsystems.forEach((subCode, sIdx) => {
             const sdata = spData.subsystems?.[subCode];
-            if (!sdata) continue;
+            if (!sdata) return;
+            const subColor = sdata.hex || SUBSYS_PALETTE[sIdx % SUBSYS_PALETTE.length];
             for (const g of (sdata.polys || [])) {
               appendGeomNode(
                 svg,
                 g,
                 isCorridor ? 'pipe-corridor' : 'pipe-line',
-                isCorridor ? 11.5 : 4.5,
-                sdata.hex
+                isCorridor ? 12.5 : 4.6,
+                subColor
               );
             }
             for (const lm of (sdata.limits || [])) {
-              appendGeomNode(svg, lm, 'spade-poly', 1.8, '#ef4444');
+              appendGeomNode(svg, lm, 'spade-poly', 1.8, BOUNDARY_FLAG_COLOR);
             }
-          }
+          });
         }
 
-        // 2) HYDROTEST PACKAGE MARKUP LAYER (all pipes first, then all red boundary flags on top)
+        // 2) HYDROTEST PACKAGE MARKUP LAYER (Each Test Pack rendered in its own unique color, with Red boundary flags on top)
         if (state.mode !== 'subsys' && hpData && spec.tps.length) {
-          for (const tpCode of spec.tps) {
+          spec.tps.forEach((tpCode, tIdx) => {
             const tdata = hpData.tps?.[tpCode];
-            if (!tdata) continue;
+            if (!tdata) return;
+            const tpColor = INDEX.tps[tpCode]?.hex || tdata.hex || TP_PALETTE[tIdx % TP_PALETTE.length];
             for (const g of (tdata.polys || [])) {
-              appendGeomNode(svg, g, 'pipe-line', 4.2);
+              appendGeomNode(svg, g, 'pipe-line', 4.4, tpColor);
             }
-          }
+          });
           for (const tpCode of spec.tps) {
             const tdata = hpData.tps?.[tpCode];
             if (!tdata) continue;
             for (const lm of (tdata.limits || [])) {
-              appendGeomNode(svg, lm, 'spade-poly', 1.5);
+              appendGeomNode(svg, lm, 'spade-poly', 1.6, BOUNDARY_FLAG_COLOR);
             }
           }
         }
 
-        // 3) LABELS LAYER (can be toggled on/off so underlying P&ID symbols are never obstructed)
+        // 3) LABELS LAYER (Each Test Pack label box & leader arrow color-matched to its pipe color; Subsystem label in Safety Orange)
         if (state.showLabels) {
           if (state.mode !== 'subsys' && hpData && spec.tps.length) {
-            for (const tpCode of spec.tps) {
+            spec.tps.forEach((tpCode, tIdx) => {
               const tdata = hpData.tps?.[tpCode];
-              if (!tdata) continue;
+              if (!tdata) return;
+              const tpColor = INDEX.tps[tpCode]?.hex || tdata.hex || TP_PALETTE[tIdx % TP_PALETTE.length];
               for (const lb of (tdata.labels || [])) {
-                appendLabelBox(svg, lb, tpCode, '#ef4444', '#dc2626', 'rgba(255, 255, 255, 0.85)', occupiedBoxes);
+                appendLabelBox(svg, lb, tpCode, tpColor, tpColor, 'rgba(255, 255, 255, 0.88)', occupiedBoxes);
               }
-            }
+            });
           }
           if (state.mode !== 'hydro' && spData && spec.subsystems.length) {
-            for (const subCode of spec.subsystems) {
+            spec.subsystems.forEach((subCode, sIdx) => {
               const sdata = spData.subsystems?.[subCode];
-              if (!sdata) continue;
+              if (!sdata) return;
+              const subColor = sdata.hex || SUBSYS_PALETTE[sIdx % SUBSYS_PALETTE.length];
               for (const lb of (sdata.labels || [])) {
-                appendLabelBox(svg, lb, subCode, '#dc2626', '#111827', 'rgba(255, 255, 255, 0.85)', occupiedBoxes);
+                appendLabelBox(svg, lb, `SUBSYS: ${subCode}`, subColor, '#9a3412', 'rgba(255, 237, 213, 0.92)', occupiedBoxes);
               }
-            }
+            });
           }
         }
       }
