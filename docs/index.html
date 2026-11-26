@@ -859,6 +859,9 @@
     </div>
 
     <div class="top-actions">
+      <button id="subsysIntroBtn" class="btn" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border-color:#a78bfa;color:#fff;box-shadow:0 3px 12px rgba(124,58,237,0.38);" onclick="openSubsysIntroduction()" title="Mở tab mới thuyết minh chi tiết công nghệ, thiết bị, tuyến ống và nguyên lý hoạt động của Subsystem">
+        📘 <span>Subsys Introduction</span>
+      </button>
       <button id="mobileDrawerBtn" class="btn mobile-only" onclick="toggleMobileDrawer()">
         📑 <span id="mobilePageCount">Danh mục</span>
       </button>
@@ -1054,6 +1057,23 @@
       }
     }
 
+    function getActiveSubsystemCode() {
+      const tgt = state.target;
+      if (!tgt) return null;
+      if (tgt.type === 'subsys') return tgt.code;
+      if (tgt.type === 'tp') return INDEX.tps[tgt.code]?.subsys || null;
+      if (tgt.type === 'dwg') {
+        const spec = state.matchedPages[state.activePageIdx];
+        if (spec?.subsystems?.length) return spec.subsystems[0];
+      }
+      return null;
+    }
+
+    function openSubsysIntroduction(customCode = null) {
+      const code = customCode || getActiveSubsystemCode() || 'CPPT-50-05';
+      window.open(`./subsys.html?code=${encodeURIComponent(code)}`, '_blank');
+    }
+
     function applyUrlHash() {
       const h = new URLSearchParams(location.hash.replace(/^#/, ''));
       const m = h.get('mode');
@@ -1061,6 +1081,21 @@
       if (h.get('tp') && INDEX.tps[h.get('tp')]) selectTarget('tp', h.get('tp'));
       else if (h.get('subsys') && INDEX.subsystems[h.get('subsys')]) selectTarget('subsys', h.get('subsys'), h.get('tpFilter'));
       else if (h.get('dwg') && INDEX.drawings[h.get('dwg')]) selectTarget('dwg', h.get('dwg'));
+
+      const wantDwg = h.get('dwg');
+      if (wantDwg && state.matchedPages.length > 1) {
+        const fIdx = state.matchedPages.findIndex(p => p.dwg === wantDwg);
+        if (fIdx >= 0 && fIdx !== state.activePageIdx) {
+          loadMatchedPage(fIdx, true);
+        }
+      }
+      const wantEq = h.get('eq');
+      if (wantEq) {
+        setTimeout(() => {
+          el('equipInput').value = wantEq;
+          runEquipSearch();
+        }, 350);
+      }
     }
 
     function updateUrlHash() {
@@ -1156,6 +1191,7 @@
       el('vtDrawing').textContent = '—';
       el('vtTitle').textContent = '';
       el('mobilePageCount').textContent = 'Danh mục';
+      if (el('subsysIntroBtn')) el('subsysIntroBtn').innerHTML = '📘 <span>Subsys Introduction</span>';
       updateUrlHash();
       updateToolbarButtons();
       renderSidebarDirectory();
@@ -1443,7 +1479,23 @@
       const bar = el('subBar');
       const tgt = state.target;
       bar.innerHTML = '';
+      const activeSub = getActiveSubsystemCode();
+      const topIntroBtn = el('subsysIntroBtn');
+      if (topIntroBtn) {
+        topIntroBtn.innerHTML = activeSub
+          ? `📘 <span>Subsys Introduction (${activeSub})</span>`
+          : `📘 <span>Subsys Introduction</span>`;
+      }
       if (!tgt) { bar.classList.remove('visible'); return; }
+
+      if (activeSub) {
+        const introChip = document.createElement('button');
+        introChip.className = 'chip';
+        introChip.style.cssText = 'background:linear-gradient(135deg,#7c3aed,#4f46e5);border-color:#c4b5fd;color:#fff;font-weight:700;';
+        introChip.innerHTML = `📘 Subsys Introduction (${activeSub}) ↗`;
+        introChip.onclick = () => openSubsysIntroduction(activeSub);
+        bar.appendChild(introChip);
+      }
 
       if (tgt.type === 'tp') {
         const tpObj = INDEX.tps[tgt.code];
@@ -1491,7 +1543,12 @@
           }
         } else if (subObj?.desc) {
           bar.classList.add('visible');
-          bar.innerHTML = `<span class="subbar-label">Subsystem <b>${tgt.code}</b> — ${subObj.desc}</span>`;
+          const lbl = document.createElement('span');
+          lbl.className = 'subbar-label';
+          lbl.innerHTML = `Subsystem <b>${tgt.code}</b> — ${subObj.desc}`;
+          bar.appendChild(lbl);
+        } else if (activeSub) {
+          bar.classList.add('visible');
         } else {
           bar.classList.remove('visible');
         }
@@ -1701,10 +1758,15 @@
         both: 'Chế độ: Cả Hydrotest & Subsystem',
       };
       const sw = (spec.swatches || ['#38bdf8'])[0];
+      const subCode = getActiveSubsystemCode();
+      const introBtnHtml = subCode
+        ? `<button class="chip" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border-color:#c4b5fd;color:#fff;font-weight:700;padding:2px 8px;margin-left:auto;" onclick="openSubsysIntroduction('${subCode}')" title="Mở tab mới thuyết minh chi tiết Subsystem ${subCode}">📘 Subsys Introduction (${subCode}) ↗</button>`
+        : '';
       el('hudTitle').innerHTML = `
-        <span style="width:12px;height:12px;border-radius:3px;background:${sw};display:inline-block;border:1px solid #fff;"></span>
+        <span style="width:12px;height:12px;border-radius:3px;background:${sw};display:inline-block;border:1px solid #fff;flex-shrink:0;"></span>
         <span>${code}</span>
         <span style="font-size:10.5px;color:#38bdf8;font-family:Consolas,monospace;">(${state.activePageIdx + 1}/${state.matchedPages.length})</span>
+        ${introBtnHtml}
       `;
       const zonesTxt = spec.zones?.length ? ` • Ô lưới: ${spec.zones.join(', ')}` : '';
       el('hudSub').textContent = `${modeNames[state.mode]}${zonesTxt}`;
