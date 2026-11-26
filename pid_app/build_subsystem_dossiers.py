@@ -13,12 +13,11 @@ INDEX_PATH = os.path.join(DOCS_DATA_DIR, "pid_index.json")
 DOSSIERS_PATH = os.path.join(DOCS_DATA_DIR, "subsys_dossiers.json")
 TAGS_PATH = os.path.join(DOCS_DATA_DIR, "page_tags.json")
 
-# Official fallback descriptions for the 29 subsystems that had no Stamp legend text
 FALLBACK_SUBSYS_DESC = {
-    "CPB1-80-04": "Firewater Supply Connection Line (Bridge CPP to LQ)",
-    "CPPT-13-05": "Turbo Expander Compressor No.1 Auxiliaries & Lube Oil / Seal Gas System (Train 1)",
-    "CPPT-23-05": "Turbo Expander Compressor No.2 Auxiliaries & Lube Oil / Seal Gas System (Train 2)",
-    "CPPT-36-05": "Produced Water Injection Pump Discharge & Overboard / AQWA Disposal Piping",
+    "CPB1-80-04": "Firewater Supply Connection Line (CPP to LQ Bridge)",
+    "CPPT-13-05": "Turbo-Expander Compressor No.1 Auxiliaries, Lube Oil & Seal Gas System (Train 1)",
+    "CPPT-23-05": "Turbo-Expander Compressor No.2 Auxiliaries, Lube Oil & Seal Gas System (Train 2)",
+    "CPPT-36-05": "Produced Water Injection Pump Discharge & Disposal Header",
     "CPPT-42-03": "Flare Ignition & Flame Front Generator Package",
     "CPPT-47-05": "Closed Drain Caisson & Submersible Recovery System",
     "CPPT-49-01": "CPP Office Building Sanitary & Cold Potable Water Supply",
@@ -31,10 +30,10 @@ FALLBACK_SUBSYS_DESC = {
     "CPPT-52-03": "HP Nitrogen Booster Compressor & High-Pressure Receiver Package",
     "CPPT-52-05": "Nitrogen Purging & Compressor Dry Gas Seal Back-up Distribution",
     "CPPT-55-02": "Sewage Treatment Unit (STU) Aeration & Vent System",
-    "CPPT-55-03": "Sewage Treatment Unit (STU) Treated Effluent Disposal",
-    "CPPT-60-01": "Main Gas Turbine Generator A (PK-6001) Fuel, Air & Utility System",
-    "CPPT-60-02": "Main Gas Turbine Generator B (PK-6002) Fuel, Air & Utility System",
-    "CPPT-60-03": "Main Gas Turbine Generator C (PK-6003) Fuel, Air & Utility System",
+    "CPPT-55-03": "Sewage Treatment Unit (STU) Treated Effluent Overboard Disposal",
+    "CPPT-60-01": "Main Gas Turbine Generator A (PK-6001) Fuel, Lube Oil, Air & Utility System",
+    "CPPT-60-02": "Main Gas Turbine Generator B (PK-6002) Fuel, Lube Oil, Air & Utility System",
+    "CPPT-60-03": "Main Gas Turbine Generator C (PK-6003) Fuel, Lube Oil, Air & Utility System",
     "CPPT-80-02": "Diesel Firewater Pump Package & Jump-Over Supply",
     "CPPT-80-03": "Firewater Ring Main Header — Cellar Deck & Sub-Cellar Deck",
     "CPPT-80-04": "Firewater Ring Main Header — Main Deck, Weather Deck & Bridge Tie-ins",
@@ -53,84 +52,82 @@ FALLBACK_SUBSYS_DESC = {
 }
 
 FLUID_CODE_MAP = {
-    "G": "Khí công nghệ / Khí thương phẩm (Process / Sales Gas)",
-    "PG": "Khí công nghệ (Process Gas)",
-    "FG": "Khí nhiên liệu (Fuel Gas)",
-    "UG": "Khí tiện ích (Utility Gas)",
-    "IG": "Khí đánh lửa Flare (Ignition Gas)",
-    "SG": "Khí chèn khô máy nén (Seal Gas)",
-    "C": "Condensate (Hydrocarbon lỏng)",
+    "G": "Process Gas / Sales Gas (Hydrocarbon Gas)",
+    "PG": "Process Gas",
+    "FG": "Conditioned Fuel Gas",
+    "UG": "Utility / Blanket Gas",
+    "IG": "Flare Ignition Gas",
+    "SG": "Compressor Dry Gas Seal Supply",
+    "C": "Hydrocarbon Condensate / Cleaning Fluid",
     "PC": "Process Condensate",
-    "PW": "Nước vỉa khai thác (Produced Water)",
-    "WI": "Nước bơm ép vỉa (Water Injection)",
-    "JW": "Nước xối rửa cát (Jetting Water)",
-    "OW": "Nước nhiễm dầu (Oily Water)",
-    "AI": "Khí điều khiển (Instrument Air)",
-    "AU": "Khí tiện ích (Utility Air)",
-    "N": "Khí Nitơ (Nitrogen)",
-    "AV": "Xả khí ra khí quyển (Atmospheric Vent)",
-    "VF": "Xả khí ra Flare (Flare Vent)",
-    "VH": "Góp xả áp cao HP Flare (HP Flare Header)",
-    "VL": "Góp xả áp thấp LP Flare (LP Flare Header)",
-    "DF": "Nhiên liệu dầu Diesel (Diesel Fuel)",
-    "LO": "Dầu bôi trơn (Lube Oil)",
-    "SO": "Dầu chèn (Seal Oil)",
-    "HO": "Dầu tải nhiệt Therminol (Hot Oil / Heating Medium)",
-    "HF": "Dầu thủy lực (Hydraulic Fluid)",
-    "RO": "Dầu thu hồi (Recovered Oil)",
-    "EG": "Triethylene Glycol (TEG hấp thụ ẩm)",
+    "L": "Hydrocarbon Liquid / Condensate",
+    "PW": "Produced Water",
+    "WI": "Treated Water Injection",
+    "JW": "Desander Jetting Water",
+    "OW": "Oily Water",
+    "AI": "Dry Instrument Air (-40°C PDP)",
+    "AU": "Plant Utility Air",
+    "N": "High-Purity Nitrogen (N2)",
+    "AV": "Atmospheric Vent (Safe Location)",
+    "VF": "Process Flare Vent",
+    "VH": "High-Pressure (HP) Flare Header",
+    "VL": "Low-Pressure (LP) Flare Header",
+    "F": "Flare Header / Relief Gas",
+    "DF": "Diesel Fuel",
+    "LO": "Lubricating Oil (Lube Oil)",
+    "SO": "Seal Oil",
+    "HO": "Hot Oil / Therminol Heating Medium",
+    "HF": "Hydraulic Power Fluid",
+    "RO": "Recovered Oil / Slop Oil",
+    "EG": "Triethylene Glycol (Lean/Rich TEG)",
     "TEG": "Triethylene Glycol (TEG)",
-    "CI": "Hóa phẩm bơm ép (Chemical Injection)",
-    "SH": "Hóa phẩm Sodium Hypochlorite",
-    "SW": "Nước biển (Seawater)",
-    "FW": "Nước cứu hỏa (Firewater)",
-    "UW": "Nước kỹ thuật / dịch vụ (Service / Utility Water)",
-    "DW": "Nước sinh hoạt (Potable / Drinking Water)",
-    "WW": "Nước rửa sàn / thiết bị (Washdown Water)",
-    "HW": "Nước nóng (Hot Water)",
-    "BW": "Nước thải sinh hoạt (Black & Grey Water)",
-    "DC": "Thu gom xả kín (Closed Drain)",
-    "DP": "Xả kín có áp (Pressurized Closed Drain)",
-    "DG": "Xả hở tự chảy (Open Gravity Drain)",
-    "TR": "Ống nối thiết bị đo / Trim (Equipment Trim)",
+    "CI": "Chemical Injection",
+    "SH": "Sodium Hypochlorite Solution",
+    "SW": "Raw Seawater",
+    "FW": "Firewater",
+    "UW": "Service / Utility Water",
+    "DW": "Potable / Drinking Water",
+    "WW": "Washdown Water",
+    "HW": "Hot Potable Water",
+    "BW": "Black & Grey Sanitary Wastewater",
+    "DC": "Closed Drain (Gravity/Low-Pressure)",
+    "DP": "Pressurized Closed Drain",
+    "DG": "Open Gravity Drain",
+    "TR": "Equipment Bridle / Instrument Trim",
 }
 
 PIPING_CLASS_MAP = {
-    "B2": "ASME Class 150# — Carbon Steel (CS + CA 3.0mm), tiện ích & áp suất thấp",
-    "B1": "ASME Class 150# — Carbon Steel (Không ăn mòn / Tiện ích)",
-    "BS1": "ASME Class 150# — Stainless Steel SS316L (Chống ăn mòn)",
-    "BS2": "ASME Class 150# — Stainless Steel SS316L (Môi trường chua / hóa chất)",
-    "C4": "ASME Class 300# — Carbon Steel (CS + CA 3.0mm), khí/lỏng áp suất trung bình",
-    "C4N": "ASME Class 300# — Carbon Steel NACE MR0175 (Kháng H2S/CO2)",
-    "C6L": "ASME Class 300# — Low-Temp Carbon Steel (LTCS -46°C) + NACE",
-    "CS2": "ASME Class 300# — Stainless Steel SS316L",
-    "D4": "ASME Class 600# — Carbon Steel (CS + CA 3.0mm), công nghệ áp suất cao",
-    "D4N": "ASME Class 600# — Carbon Steel NACE MR0175",
-    "D6L": "ASME Class 600# — Low-Temp Carbon Steel (LTCS -46°C)",
-    "DS2": "ASME Class 600# — Stainless Steel SS316L",
-    "E4": "ASME Class 900# — Carbon Steel áp suất cao (Pipeline / Compression)",
-    "F4": "ASME Class 1500# — Carbon Steel áp suất rất cao",
-    "JS2": "ASME Class 2500#/1500# — Stainless Steel SS316L (Hóa phẩm / Thủy lực)",
-    "A10": "ASME Class 150# — CuNi 90/10 hoặc GRE/FRP (Chuyên dụng Nước biển & Cứu hỏa)",
+    "B2": "ASME Class 150# — Carbon Steel (CS + 3.0mm CA), Utility & Low-Pressure Service",
+    "B1": "ASME Class 150# — Carbon Steel (0.0/1.5mm CA), Non-Corrosive Utility Service",
+    "BS1": "ASME Class 150# — Austenitic Stainless Steel SS316L (Corrosive / Clean Service)",
+    "BS2": "ASME Class 150# — Austenitic Stainless Steel SS316L (Sour / Chemical Service)",
+    "C4": "ASME Class 300# — Carbon Steel (CS + 3.0mm CA), Medium-Pressure Process Service",
+    "C4N": "ASME Class 300# — Carbon Steel NACE MR0175 / ISO 15156 (Wet Sour H2S/CO2 Service)",
+    "C6L": "ASME Class 300# — Low-Temperature Carbon Steel (LTCS -46°C) + NACE Sour Service",
+    "CS2": "ASME Class 300# — Stainless Steel SS316L NACE Service",
+    "D4": "ASME Class 600# — Carbon Steel (CS + 3.0mm CA), High-Pressure Process Service",
+    "D4N": "ASME Class 600# — Carbon Steel NACE MR0175 Sour Hydrocarbon Service",
+    "D6L": "ASME Class 600# — Low-Temperature Carbon Steel (LTCS -46°C) Cryogenic/JT Service",
+    "DS2": "ASME Class 600# — Stainless Steel SS316L High-Pressure Corrosive Service",
+    "E4": "ASME Class 900# — High-Pressure Carbon Steel (Compression & Export Service)",
+    "F4": "ASME Class 1500# — Very High-Pressure Carbon Steel Service",
+    "JS2": "ASME Class 2500#/1500# — Stainless Steel SS316L (Chemical Injection & Hydraulic Tubing)",
+    "A10": "ASME Class 150# — CuNi 90/10 or GRE/FRP (Offshore Seawater & Firewater Service)",
+    "A9": "ASME Class 150# — Non-Metallic / Corrosion-Resistant Gravity Drain Service",
 }
 
 BUBBLE_PREFIXES = {
-    # Safety & Relief
     "PSV", "TSV", "PSE", "PCV", "LCV", "FCV", "TCV", "PDV",
-    # Shutdown & Blowdown
     "SDV", "BDV", "ESDV", "XV", "SSV", "MOV", "AOV", "UV", "HV",
-    # Transmitters & Indicators & Controllers
     "PIT", "LIT", "FIT", "TIT", "PDT", "AIT",
     "PIC", "LIC", "FIC", "TIC", "PDIC", "HIC",
     "PI", "LI", "FI", "TI", "PDI",
     "PG", "LG", "TG", "FG",
-    # Alarms & Trips
     "PAH", "PAL", "PAHH", "PALL",
     "LAH", "LAL", "LAHH", "LALL",
     "TAH", "TAL", "TAHH", "TALL",
     "FAH", "FAL", "FAHH", "FALL",
     "PDIAH", "PDAHH",
-    # Relays / Solenoids / Elements
     "PY", "LY", "FY", "TY", "SDY", "BDY", "XY",
     "FE", "TE", "AE", "AT", "RO", "FO", "SPKY",
 }
@@ -143,7 +140,7 @@ INLINE_TAG_RE = re.compile(
     r'PALL|PAHH|PAH|PAL|LALL|LAHH|LAH|LAL|TALL|TAHH|FALL|FAHH|'
     r'PY|LY|FY|TY|SDY|FE|TE|RO|SPKY)-\d{3,5}[A-Z0-9/]*\b'
 )
-EQ_TAG_RE = re.compile(r'^([VPECTKRFH]|PK|TK|CR|FIL|WHRU|AD|ST)-\d{3,4}[A-Z0-9/]*$')
+EQ_TAG_RE = re.compile(r'^([VPECTKRFH]|PK|TK|CR|FIL|WHRU|AD|ST|SK)-\d{3,4}[A-Z0-9/-]*$')
 DWG_RE = re.compile(r'\bPQ-[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+-\d{4,5}(?:-\d{2})?\b')
 NUM_BUBBLE_RE = re.compile(r'^\d{4,5}[A-Z0-9]{0,3}$')
 
@@ -187,12 +184,10 @@ def geom_list_to_display_segs(geom_list, w, h):
 
 
 def analyze_single_page(page):
-    """Extract all equipment header blocks, canvas equipment tags, line numbers, bubbles, manual valves, and off-page connectors on a page."""
     w, h = float(page.rect.width), float(page.rect.height)
     scale = w / 2384.0
     rot_mat = page.rotation_matrix
 
-    # 1. Words in upright display coordinates
     raw_words = page.get_text("words")
     words = []
     for wd in raw_words:
@@ -203,7 +198,6 @@ def analyze_single_page(page):
         r.normalize()
         words.append((r.x0, r.y0, r.x1, r.y1, txt, (r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0))
 
-    # 2. Dict lines in upright display coordinates
     d = page.get_text("dict")
     text_lines = []
     for b in d["blocks"]:
@@ -217,13 +211,11 @@ def analyze_single_page(page):
             r.normalize()
             text_lines.append((r.x0, r.y0, r.x1, r.y1, t, (r.x0 + r.x1) / 2.0, (r.y0 + r.y1) / 2.0))
 
-    # A) Extract Equipment Header Blocks (top/bottom bands)
     eq_headers = {}
     for x0, y0, x1, y1, t, cx, cy in text_lines:
         if y0 < h * 0.24 or y0 > h * 0.74:
             tok = t.split()[0].strip(".,:()") if t.split() else ""
             if EQ_TAG_RE.match(tok) and len(t) < 38:
-                # Gather lines in this header column
                 col = []
                 for ox0, oy0, ox1, oy1, ot, ocx, ocy in text_lines:
                     if abs(ox0 - x0) < 155 * scale and -4 * scale <= (oy0 - y0) <= 130 * scale:
@@ -253,14 +245,12 @@ def analyze_single_page(page):
                             "cy": cy,
                         }
 
-    # B) Canvas Equipment Tags (inside drawing area 0.14*h < cy < 0.86*h)
     canvas_eq_positions = defaultdict(list)
     for x0, y0, x1, y1, t, cx, cy in words:
         tu = t.upper().strip("(),.")
         if EQ_TAG_RE.match(tu):
             canvas_eq_positions[tu].append((cx, cy, [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)]))
 
-    # C) Pipe Line Numbers
     pipe_lines = []
     for x0, y0, x1, y1, t, cx, cy in text_lines:
         for m in LINE_NO_RE.finditer(t):
@@ -277,7 +267,6 @@ def analyze_single_page(page):
                 "box": [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)],
             })
 
-    # D) Paired Instrument & Valve Bubbles + Inline Tags + Manual Valves
     bubbles = []
     for x0, y0, x1, y1, t, cx, cy in words:
         tu = t.upper().strip("(),.")
@@ -295,7 +284,6 @@ def analyze_single_page(page):
                 tag_full = f"{tu}-{best_n[0]}"
                 bx0, by0, bx1, by1 = best_n[1], best_n[2], best_n[3], best_n[4]
                 bcx, bcy = (bx0 + bx1) / 2.0, (by0 + by1) / 2.0
-                # Look for nearby setpoint / note (e.g. "SET AT 14 BARG", "CLOSE", "FO", "FC", "LO", "LC")
                 notes = []
                 for lx0, ly0, lx1, ly1, lt, lcx, lcy in text_lines:
                     if math.hypot(lcx - bcx, lcy - bcy) < 62 * scale:
@@ -312,7 +300,6 @@ def analyze_single_page(page):
                     "box": [round(bx0 / w, 4), round(by0 / h, 4), round(bx1 / w, 4), round(by1 / h, 4)],
                 })
 
-    # Also check hyphenated inline tags & manual valves
     manual_valves = []
     for x0, y0, x1, y1, t, cx, cy in text_lines:
         for m in MANUAL_VALVE_RE.finditer(t):
@@ -336,15 +323,12 @@ def analyze_single_page(page):
                 "box": [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)],
             })
 
-    # E) Off-page Connectors (drawing references outside title block)
     offpage = []
     for x0, y0, x1, y1, t, cx, cy in text_lines:
-        # Exclude bottom-right title block and top-left drawing header
         if (x0 > w * 0.70 and y0 > h * 0.82) or (x0 < w * 0.16 and y0 < h * 0.07):
             continue
         for m in DWG_RE.finditer(t):
             ref_dwg = m.group(0)
-            # Find adjacent FROM / TO description lines within dx < 130, dy < 48
             desc_parts = []
             direction = "TIE-IN"
             for ox0, oy0, ox1, oy1, ot, ocx, ocy in text_lines:
@@ -363,7 +347,7 @@ def analyze_single_page(page):
             offpage.append({
                 "target_dwg": ref_dwg,
                 "dir": direction,
-                "desc": desc_str or "Đấu nối liên bản vẽ (Off-page Connector)",
+                "desc": desc_str or "Inter-Drawing Off-Page Connector",
                 "cx": cx,
                 "cy": cy,
                 "box": [round(x0 / w, 4), round(y0 / h, 4), round(x1 / w, 4), round(y1 / h, 4)],
@@ -383,56 +367,182 @@ def analyze_single_page(page):
 
 
 SYSTEM_GROUP_INFO = {
-    "04": ("Hệ thống 04 — Trạm Nguồn Thủy lực (Hydraulic Power Unit - HPU)", "Hệ thống cung cấp năng lượng dầu thủy lực áp suất cao để điều khiển đóng/mở các van an toàn bề mặt, van ESDV/SSV đầu giếng và cụm van tuyến ống (TUTU)."),
-    "10": ("Hệ thống 10 — Bình Tách Đầu Vào Nhánh 1 (Inlet Separation Train 1)", "Tiếp nhận dòng hỗn hợp đa pha (Khí - Condensate - Nước vỉa) từ cụm Manifold đầu vào, thực hiện tách sơ cấp 3 pha ở áp suất cao (~34.5 barg) để dẫn khí sang máy nén, condensate sang tháp ổn định và nước vỉa sang hệ xử lý nước."),
-    "11": ("Hệ thống 11 — Máy Nén Khí Khai Thác & Tuyến Ống Nhánh 1 (Production & Pipeline Compressor Train 1)", "Tăng áp dòng khí khai thác sau bình tách đầu vào và nén khí thương phẩm lên áp suất xuất khí đường ống biển (Export Pipeline), dẫn động bằng Tua-bin khí kèm hệ thống dầu bôi trơn (Lube Oil), chèn khí khô (Dry Gas Seal) và làm mát."),
-    "12": ("Hệ thống 12 — Tháp Hấp Thụ Khử Ẩm Khí Bằng TEG & Tái Sinh Glycol Nhánh 1 (Glycol Dehydration & Regeneration Train 1)", "Khử hơi nước trong dòng khí ẩm bằng dung dịch Triethylene Glycol (TEG) đậm đặc trong tháp tiếp xúc (Contactor) để hạ điểm sương nước của khí, ngăn ngừa tạo hydrat và ăn mòn đường ống, đồng thời chưng cất tái sinh TEG nghèo."),
-    "13": ("Hệ thống 13 — Cụm Giãn Nở Khí Lạnh & Máy Nén Tăng Áp Nhánh 1 (Turbo Expander / Recompressor Train 1)", "Hạ sâu nhiệt độ dòng khí khô qua quá trình giãn nở đẳng entropi trong Turbo-Expander (hiệu ứng Joule-Thomson & sinh công) để tách thu hồi tối đa phần hydrocarbon nặng (Condensate/LPG) và kiểm soát điểm sương hydrocarbon trước khi nén trả lại bằng Booster Compressor."),
-    "14": ("Hệ thống 14 — Cụm Khử Thủy Ngân Nhánh 1 (Mercury Removal Unit - MRU Train 1)", "Loại bỏ hàm lượng vết thủy ngân nguyên tố trong dòng khí khai thác qua lớp vật liệu hấp phụ hóa học (Sulfur-impregnated / Metal Sulfide bed) nhằm bảo vệ thiết bị trao đổi nhiệt hợp kim nhôm và đáp ứng tiêu chuẩn khí thương phẩm."),
-    "15": ("Hệ thống 15 — Đường Hút & Đường Đẩy Máy Nén Xuất Khí Nhánh 1 (Pipeline Compressor Suction & Discharge Train 1)", "Làm mát, tách lỏng bảo vệ đầu hút, nén cao áp và kiểm soát chống sặc (Anti-surge) dòng khí thương phẩm nhánh 1 trước khi đưa vào cụm đo đếm xuất khí (Sales Gas Metering)."),
-    "20": ("Hệ thống 20 — Bình Tách Đầu Vào Nhánh 2 (Inlet Separation Train 2)", "Nhánh công nghệ song song (Train 2 - 50% công suất) tiếp nhận hỗn hợp sản phẩm giếng khai thác để giảm tốc, giảm chấn dòng nút lỏng (Slugging service) và phân tách 3 pha Khí / Condensate / Nước vỉa."),
-    "21": ("Hệ thống 21 — Máy Nén Khí Khai Thác & Tuyến Ống Nhánh 2 (Production & Pipeline Compressor Train 2)", "Cụm máy nén khí chính nhánh 2 dẫn động bằng Tua-bin khí cùng hệ thống phụ trợ dầu bôi trơn, làm mát và bảng điều khiển UCP, đảm bảo 2×50% công suất nén khí toàn giàn CPP."),
-    "22": ("Hệ thống 22 — Khử Ẩm Khí Bằng TEG & Tái Sinh Glycol Nhánh 2 (Glycol Dehydration & Regeneration Train 2)", "Hệ thống tháp hấp thụ ẩm bằng Triethylene Glycol (TEG) và lò đun tái sinh TEG bằng dầu nóng (Hot Oil) cho nhánh công nghệ khí số 2."),
-    "23": ("Hệ thống 23 — Cụm Giãn Nở Khí Lạnh Turbo-Expander Nhánh 2 (Turbo Expander Package Train 2)", "Hệ thống làm lạnh tách lỏng điểm sương hydrocarbon và nén hồi áp bằng Turbo-Expander / Booster Compressor đồng trục cho nhánh khí số 2."),
-    "24": ("Hệ thống 24 — Cụm Khử Thủy Ngân Nhánh 2 (Mercury Removal Unit - MRU Train 2)", "Tháp hấp phụ cố định loại bỏ thủy ngân trong dòng khí nhánh 2 để đạt quy chuẩn xuất khí đường ống và ngăn giòn kim loại."),
-    "25": ("Hệ thống 25 — Đường Hút & Đường Đẩy Máy Nén Xuất Khí Nhánh 2 (Pipeline Compressor Suction & Discharge Train 2)", "Hệ thống bình tách đầu hút (Suction Scrubber), làm mát sau nén (Aftercooler) và vòng điều khiển chống sặc (Anti-Surge Loop) của máy nén xuất khí nhánh 2."),
-    "30": ("Hệ thống 30 — Cụm Máy Nén Thu Hồi Khí Bay Hơi (Vapour Recovery Compressor - VRU Package)", "Thu gom và nén hồi lưu các dòng khí flash áp suất thấp từ tháp ổn định Condensate, bình tách 3 pha áp thấp và hệ thống xử lý nước để đưa quay lại quy trình chính, giảm thiểu đốt bỏ ra Flare."),
-    "31": ("Hệ thống 31 — Trạm Đo Đếm & Phân Tích Khí Thương Phẩm (Sales Gas Custody Transfer Metering & Analyzer)", "Đo đếm lưu lượng thương mại độ chính xác cao bằng lưu lượng kế siêu âm (Ultrasonic Flow Meters) kết hợp nhà phân tích sắc ký khí trực tuyến (Gas Chromatograph, H2O/H2S/HC Dewpoint, Mercury Analyzer) trước khi xuất khí vào đường ống biển."),
-    "32": ("Hệ thống 32 — Cụm Tiếp Nhận Đường Ống Nội Mỏ, Buồng Nhận Thoi & Manifold Đầu Vào (Inlet Risers, Pig Receivers & Inlet Manifold)", "Điểm tiếp nhận sản phẩm khai thác từ các giàn đầu giếng vệ tinh (KLWA, CVWA, AQWA & Future WHPs) qua Riser, buồng nhận thoi làm sạch đường ống (Pig Receiver) và gom phân phối vào 2 nhánh bình tách đầu vào."),
-    "33": ("Hệ thống 33 — Buồng Phóng Thoi & Tuyến Ống Xuất Khí / Xuất Condensate (Sales Gas & Condensate Pig Launchers & Export Risers)", "Điểm xuất sản phẩm cuối cùng của giàn CPP: nhận khí thương phẩm từ trạm đo đếm và Condensate đã ổn định để đưa qua buồng phóng thoi (Pig Launcher), van cách ly khẩn cấp dưới biển (SSIV/ESDV) vào tuyến ống xuất sản phẩm."),
-    "34": ("Hệ thống 34 — Phân Tách 3 Pha & Tháp Ổn Định Condensate (Three-Phase Separation & Condensate Stabilization)", "Gia nhiệt, giảm áp phân tách nước vỉa và chưng cất tách bỏ các cấu tử khí nhẹ dễ bay hơi (C1–C4) trong tháp ổn định (Condensate Stabilizer Column) có đun đáy bằng dầu nóng (Hot Oil Reboiler) nhằm kiểm soát áp suất hơi bão hòa RVP/TVP của Condensate xuất tàu/đường ống."),
-    "35": ("Hệ thống 35 — Bơm Vận Chuyển & Xuất Condensate (Condensate Transfer & Export Pumps)", "Bơm tăng áp dòng Condensate đã ổn định và làm mát để xuất sang đường ống hoặc pha trộn xuất cùng dòng sản phẩm theo chế độ vận hành của giàn."),
-    "36": ("Hệ thống 36 — Xử Lý Nước Vỉa Khai Thác, Tách Cát/Dầu & Bơm Ép Vỉa (Produced Water Treatment, Desanding, Deoiling & Water Injection)", "Xử lý toàn diện nước vỉa tách ra từ các bình tách: rửa và tách cát (Desander / Jetting Water), tách dầu bằng Hydrocyclone (Deoiler), khử khí hòa tan (Produced Water Degasser Drum) và tăng áp bằng bơm Booster / Water Injection Pump để bơm ép trả lại vỉa hoặc xả đạt chuẩn môi trường (<30–40 ppm dầu)."),
-    "37": ("Hệ thống 37 — Tuyến Ống Cấp Nước Bơm Ép Vỉa Sang Giàn Đầu Giếng (Water Injection Supply to AQWA)", "Vận chuyển nước vỉa đã qua xử lý và tăng áp từ giàn CPP qua cầu nối (Bridge CPB2) sang giàn đầu giếng AQWA để bơm ép vào giếng xử lý."),
-    "38": ("Hệ thống 38 — Xử Lý & Phân Phối Khí Nhiên Liệu (Fuel Gas Conditioning Package & Distribution)", "Lấy khí sạch đã khử ẩm, điều chỉnh áp suất, lọc tách bụi/lỏng siêu tinh và gia nhiệt quá nhiệt (Superheating trên điểm sương >20–25°C) để cấp nhiên liệu an toàn, ổn định cho các Tua-bin máy nén khí chính, Tua-bin máy phát điện (GTG) và hệ đánh lửa Flare."),
-    "40": ("Hệ thống 40 — Cấp & Phân Phối Khí Tiện Ích / Khí Đánh Lửa (Utility Gas, Blanket Gas & Flare Pilot/Ignition Gas)", "Cung cấp khí khô áp suất thấp làm khí phủ bảo vệ bồn bể (Blanketing/Purging gas), khí dẫn động và khí duy trì ngọn lửa mồi (Pilot/Ignition gas) liên tục cho tháp đuốc HP/LP Flare."),
-    "42": ("Hệ thống 42 — Hệ Thống Đuốc Xả Khí Áp Suất Cao (HP Flare Collection Header, KO Drum & Flare Tip)", "Hệ thống an toàn sống còn thu gom toàn bộ dòng xả từ van an toàn (PSV), van xả áp khẩn cấp (BDV) và van điều áp xả của các hệ thống cao áp trên giàn dẫn về Bình tách lỏng đuốc cao áp (HP Flare KO Drum) và đốt an toàn tại đầu đuốc HP Flare Tip, kèm bơm thu hồi lỏng."),
-    "43": ("Hệ thống 43 — Hệ Thống Đuốc Xả Khí Áp Suất Thấp (LP Flare Collection Header, KO Drum & Flare Tip)", "Thu gom các dòng khí xả áp suất thấp từ bình tách 3 pha, hệ thống xử lý nước, bồn chứa và xả kín dẫn về Bình tách lỏng đuốc áp thấp (LP Flare KO Drum) rồi đốt an toàn tại đầu đuốc LP Flare Tip, tránh hiện tượng chèn ngược áp từ tuyến HP."),
-    "45": ("Hệ thống 45 — Thu Gom Xả Hở Không Nguy Hiểm (Non-Hazardous Open Drains Collection)", "Thu gom nước mưa, nước rửa sàn và xả đáy từ các khu vực tiện ích không chứa hydrocarbon (Non-hazardous areas) qua các phễu thu có bẫy nước chống cháy lan (Water Seal) dẫn về ống Caisson xử lý."),
-    "47": ("Hệ thống 47 — Hệ Thống Thu Gom Xả Kín LP / MP / HP & Bình Thu Hồi (Closed Drain Collection Headers, Drum & Caisson)", "Thu gom kín hoàn toàn (không tiếp xúc khí quyển) các dòng xả đáy thiết bị chứa hydrocarbon từ 3 cấp áp suất (LP, MP, HP Closed Drain Headers) về Bình chứa xả kín (Closed Drain Drum) để tách khí đưa về LP Flare và dùng bơm bơm dầu thu hồi quay lại quy trình."),
-    "48": ("Hệ thống 48 — Thu Gom Xả Hở Khu Vực Nguy Hiểm & Bơm Caisson (Hazardous Open Drains Collection & Caisson Pump)", "Thu gom nước rửa sàn, khay hứng rò rỉ (Drip pans) tại các khu vực công nghệ có nguy cơ nhiễm dầu/hydrocarbon qua hệ thống phễu có Seal Pot tách biệt từng vùng cháy dẫn về ống Open Drain Caisson (tách váng dầu tự nhiên và bơm thu hồi dầu về quy trình)."),
-    "49": ("Hệ thống 49 — Cấp Nước & Tiện Ích Tòa Nhà Văn Phòng Giàn CPP (CPP Office Building Water & HVAC Utilities)", "Cung cấp nước sinh hoạt lạnh, nước nóng và kết nối tiện ích phục vụ khu vực phòng điều khiển / văn phòng vận hành trên giàn CPP."),
-    "50": ("Hệ thống 50 — Sấy Khô, Tích Trữ & Phân Phối Khí Điều Khiển (Instrument Air Dryer, Receiver V-5001 & Distribution)", "Sấy khô khí nén bằng tháp hấp phụ hạt hút ẩm (đạt điểm sương áp suất ≤ -40°C), tích trữ trong Bình tích khí điều khiển (V-5001) và phân phối qua các trạm điều áp PCV tới toàn bộ van điều khiển, van đóng ngắt an toàn (ESDV/SDV/BDV) và tủ điều khiển trên giàn."),
-    "51": ("Hệ thống 51 — Cụm Máy Nén Khí, Bình Tích & Phân Phối Khí Tiện Ích (Air Compressors, Utility Air Receiver V-5101 & Distribution)", "Gồm 3 cụm máy nén khí trục vít (Air Compressor No.1/2/3 điều khiển phối hợp qua Master Control Panel), cung cấp nguồn khí nén tổng cho cả hệ thống Khí tiện ích (V-5101: cấp khí chạy bơm màng, dụng cụ khí nén, trạm lấy mẫu, tạo Nitơ) và hệ thống Khí điều khiển (V-5001, luôn được ưu tiên bảo vệ bằng van SDV khi áp suất tụt)."),
-    "52": ("Hệ thống 52 — Sản Xuất, Tích Trữ & Phân Phối Khí Nitơ (Nitrogen Generator, Booster, Receiver & Purging Distribution)", "Tách khí Nitơ độ tinh khiết cao (95–99%) từ khí nén bằng công nghệ màng lọc (Membrane N2 Generator), tích trữ ở bình LP/HP N2 Receiver để cấp khí làm trơ/đuổi khí (Purging) thiết bị, khí phủ bồn dầu nóng/hóa chất và nguồn dự phòng cho chèn khí khô (Dry Gas Seal) máy nén."),
-    "53": ("Hệ thống 53 — Tồn Trữ, Pha Chế & Bơm Ép Hóa Phẩm (Chemical Storage, Injection Packages & Hypochlorite System)", "Hệ thống bồn chứa và cụm bơm định lượng áp suất cao bơm các hóa phẩm chuyên dụng vào dòng công nghệ: TEG bổ sung, Chất ức chế ăn mòn pha khí/lỏng (Corrosion Inhibitor), Chất phá nhũ thuận/nghịch (Demulsifier), Chất chống tạo bọt (Antifoam), Chất trợ lắng (Flocculant) và hệ điện phân nước biển tạo Sodium Hypochlorite chống hà sinh học."),
-    "54": ("Hệ thống 54 — Tiếp Nhận, Lọc Ly Tâm, Bồn Chứa & Phân Phối Dầu Diesel (Diesel Fuel Storage, Centrifuge & Distribution)", "Tiếp nhận dầu Diesel từ tàu dịch vụ qua trạm lọc/đo đếm, chứa trong 2 bồn lớn (West/East Bulk Storage Tanks), lọc tách nước/cặn bằng máy ly tâm (Diesel Centrifuge) và dùng bơm phân phối tới các hộ tiêu thụ thiết yếu: Bơm cứu hỏa Diesel, Máy phát điện khẩn cấp, Cần cẩu giàn và nhiên liệu dự phòng."),
-    "55": ("Hệ thống 55 — Thu Gom & Xử Lý Nước Thải Sinh Hoạt (Black & Grey Water Collection & Sewage Treatment Unit)", "Thu gom nước thải sinh hoạt (Black & Grey water), sục khí phân hủy sinh học và khử trùng trong cụm Sewage Treatment Unit (STU) trước khi xả xuống biển đạt chuẩn MARPOL."),
-    "56": ("Hệ thống 56 — Thu Hồi Nhiệt Khói Thải & Tuần Hoàn Dầu Tải Nhiệt (WHRU & Hot Oil / Therminol Heating Medium System)", "Tận dụng nhiệt lượng khói thải từ Tua-bin khí qua Thiết bị thu hồi nhiệt thải (WHRU No.1 & No.2) để gia nhiệt dầu tải nhiệt Therminol trong vòng tuần hoàn kín (gồm Bồn chứa, Bình giãn nở phủ N2, Bơm tuần hoàn, Trim Cooler, Header cấp & hồi), cung cấp nhiệt cho Tháp ổn định Condensate, Lò tái sinh TEG và Gia nhiệt khí nhiên liệu."),
-    "57": ("Hệ thống 57 — Phân Phối Nước Kỹ Thuật / Nước Dịch Vụ (Service / Utility Water Distribution)", "Phân phối nguồn nước kỹ thuật (nhận từ giàn nhà ở LQ qua cầu nối CPB1) tới các điểm pha hóa chất, làm mát, súc rửa thiết bị và bổ sung nước công nghiệp trên giàn CPP."),
-    "58": ("Hệ thống 58 — Bồn Chứa, Bơm Tăng Áp & Phân Phối Nước Sinh Hoạt / Nước Rửa Sàn / Rửa Tua-bin (Potable Water, Washdown Water & Turbine Wash Water)", "Tích trữ và duy trì áp suất mạng lưới Nước sinh hoạt (Potable Water cấp cho vòi tắm/rửa mắt khẩn cấp Safety Showers & Eyewash, nhà văn phòng), Nước rửa sàn (Washdown Water) và Nước khử khoáng siêu sạch (Demineralized Turbine Wash Water) để rửa cánh máy nén Tua-bin khí."),
-    "60": ("Hệ thống 60 — Cụm Máy Phát Điện Tua-bin Khí Chính A / B / C (Main Gas Turbine Generators PK-6001 / PK-6002 / PK-6003)", "Trái tim nguồn điện toàn tổ hợp giàn CPP (3 tổ máy GTG): tiếp nhận khí nhiên liệu áp suất cao (và dầu Diesel dự phòng), khí nén khởi động, khí điều khiển, nước rửa tua-bin và hệ thống xả/thông gió để phát điện liên tục cho toàn bộ phụ tải công nghệ trên giàn."),
-    "80": ("Hệ thống 80 — Bơm Cứu Hỏa Diesel & Mạng Đường Ống Vòng Nước Cứu Hỏa (Diesel Firewater Pumps & Firewater Ring Main)", "Hệ thống an toàn PCCC cốt lõi: bơm nước biển bằng cụm Bơm cứu hỏa dẫn động động cơ Diesel độc lập, duy trì áp suất liên tục trên mạng đường ống vòng (Firewater Ring Main) tại Cellar Deck, Main Deck, Weather Deck và đấu nối liên thông sang cầu dẫn LQ (CPB1) và giàn đầu giếng AQWA (CPB2)."),
-    "82": ("Hệ thống 82 — Hệ Thống Van Tràn Ngập & Màn Nước Chữa Cháy Theo Vùng (Firewater Deluge System — Fire Zones 1 to 8)", "Các cụm van Deluge điều khiển tự động từ hệ thống F&G (Fire & Gas) phân bố cho 8 phân vùng chống cháy (Cellar Deck FZ 1–4B, Mezzanine FZ 5, Main Deck FZ 6A–6C, Weather Deck FZ 7, Sub-Cellar FZ 8), phun sương làm mát thiết bị/bình chịu áp và dập cháy khi có tín hiệu báo cháy."),
-    "91": ("Hệ thống 91 — Cần Cẩu Giàn Phía Tây & Phía Đông (West & East Offshore Pedestal Cranes)", "Hai cần cẩu trục chính (West & East Pedestal Cranes) phục vụ bốc dỡ vật tư, thiết bị từ tàu dịch vụ, nhận nhiên liệu dầu Diesel, khí tiện ích và nước rửa."),
+    "04": (
+        "System 04 — Wellhead & Pipeline Hydraulic Power Unit (HPU / TUTU)",
+        "Provides high-pressure hydraulic fluid power and Topside Umbilical Termination Unit (TUTU) control to actuate subsea/wellhead surface safety valves, pipeline shutdown valves, and emergency isolation valves."
+    ),
+    "10": (
+        "System 10 — Primary Inlet Separation (Train 1 — 50% Capacity)",
+        "Receives multiphase wellstream fluids (raw gas, gas condensate, and produced water) from the Inlet Manifold under slugging conditions (~34.5 barg), performing primary three-phase separation to route gas to compression, condensate to stabilization, and produced water to treatment."
+    ),
+    "11": (
+        "System 11 — Production & Pipeline Gas Compression Package (Train 1)",
+        "Gas-turbine-driven centrifugal compressor train boosting wet gas from primary separation through dehydration/hydrocarbon dew-point conditioning and compressing sales gas to export pipeline pressure, complete with Lube Oil, Dry Gas Seal, and Anti-Surge control systems."
+    ),
+    "12": (
+        "System 12 — Triethylene Glycol (TEG) Gas Dehydration & Regeneration (Train 1)",
+        "Removes water vapor from the compressed process gas in a structured-packing TEG Contactor Column using lean Triethylene Glycol to meet pipeline water dew-point specifications and prevent hydrate formation, paired with a Hot-Oil-heated TEG Reconcentrator / Regeneration skid."
+    ),
+    "13": (
+        "System 13 — Cryogenic Turbo-Expander & Booster Compressor Package (Train 1)",
+        "Chills dehydrated gas via isentropic expansion in the Turbo-Expander (supplemented by Joule-Thomson expansion) to condense and recover C3+/C5+ heavy hydrocarbons for Hydrocarbon Dew Point (HCDP) control, while driving the direct-coupled Booster Recompressor."
+    ),
+    "14": (
+        "System 14 — Fixed-Bed Mercury Removal Unit (MRU Train 1)",
+        "Chemisorbs trace elemental and organic mercury from the process gas stream across a non-regenerable sulfur/metal-sulfide adsorbent guard bed to prevent liquid-metal embrittlement (LME) of downstream aluminum heat exchangers and meet sales gas mercury limits (<0.01 µg/Nm³)."
+    ),
+    "15": (
+        "System 15 — Export Pipeline Compressor Suction & Discharge System (Train 1)",
+        "Conditions gas through the Pipeline Compressor Suction Scrubber, elevates gas pressure in the Pipeline Compressor stage, cools discharge gas in the Aftercooler, and provides fast-acting Anti-Surge recycle protection prior to Custody Transfer Metering."
+    ),
+    "20": (
+        "System 20 — Primary Inlet Separation (Train 2 — 50% Capacity)",
+        "Parallel 50% capacity primary three-phase inlet separator train designed for slug absorption, momentum reduction, and bulk separation of wellstream gas, hydrocarbon condensate, and produced water."
+    ),
+    "21": (
+        "System 21 — Production & Pipeline Gas Compression Package (Train 2)",
+        "Parallel gas-turbine-driven centrifugal Production and Pipeline Compressor train (Train 2) with dedicated lube oil console, seal gas system, suction scrubbers, aftercoolers, and Unit Control Panel (UCP)."
+    ),
+    "22": (
+        "System 22 — Triethylene Glycol (TEG) Gas Dehydration & Regeneration (Train 2)",
+        "Parallel Train 2 TEG Contactor absorption tower and Hot-Oil-heated TEG Regeneration package removing moisture from Train 2 process gas."
+    ),
+    "23": (
+        "System 23 — Cryogenic Turbo-Expander & Booster Compressor Package (Train 2)",
+        "Parallel Train 2 Turbo-Expander / Recompressor package and cold separation circuit for Hydrocarbon Dew Point (HCDP) control and NGL/Condensate recovery."
+    ),
+    "24": (
+        "System 24 — Fixed-Bed Mercury Removal Unit (MRU Train 2)",
+        "Parallel Train 2 fixed-bed catalytic/adsorbent Mercury Guard Bed protecting downstream cryogenic aluminum internals and ensuring export gas quality compliance."
+    ),
+    "25": (
+        "System 25 — Export Pipeline Compressor Suction & Discharge System (Train 2)",
+        "Parallel Train 2 Pipeline Compressor suction scrubbing, high-pressure gas compression, discharge cooling, and recycle anti-surge control loop."
+    ),
+    "30": (
+        "System 30 — Vapour Recovery Unit (VRU) Compressor Package",
+        "Captures and recompresses low-pressure flash gas evolved from the Condensate Stabilizer overhead, Three-Phase Separator, and Produced Water Degasser back into the main process train to maximize hydrocarbon recovery and minimize routine flaring."
+    ),
+    "31": (
+        "System 31 — Sales Gas Custody Transfer Metering & Online Analyzer Shelter",
+        "High-accuracy multi-run Ultrasonic Custody Transfer Metering skids (Streams 1/2/3) paired with an Online Gas Analyzer Shelter (Gas Chromatographs, Moisture/H2O Dewpoint, H2S, Hydrocarbon Dewpoint, and Mercury analyzers) for fiscal export verification."
+    ),
+    "32": (
+        "System 32 — Subsea Infield Pipeline Risers, Pig Receivers & Inlet Manifold",
+        "Entry battery limit of the Central Production Platform receiving multiphase production from remote Wellhead Platforms (KLWA, CVWA, AQWA, and Future WHPs) via subsea risers, ESDV isolation valves, Pig Receivers, and the multi-header Inlet Manifold."
+    ),
+    "33": (
+        "System 33 — Sales Gas & Stabilized Condensate Pig Launchers & Export Risers",
+        "Export battery limit of the CPP platform routing metered Sales Gas and stabilized Condensate through dedicated Pig Launchers, Subsea Isolation / Emergency Shutdown Valves (ESDV/SSIV), and export risers."
+    ),
+    "34": (
+        "System 34 — Three-Phase Condensate Separation & Condensate Stabilization Column",
+        "Flashes and degasses unstabilized liquid hydrocarbons from the inlet/cold separators in the Three-Phase Separator, preheats the feed, and fractionates light ends (C1–C4) in a trayed/packed Condensate Stabilizer Column with a Hot-Oil Reboiler to meet export RVP/TVP specifications."
+    ),
+    "35": (
+        "System 35 — Stabilized Condensate Transfer & Export Pumping System",
+        "Pumps cooled, RVP-stabilized bottom condensate from the stabilizer circuit via multi-stage centrifugal Condensate Transfer Pumps to the export pipeline / injection tie-in."
+    ),
+    "36": (
+        "System 36 — Produced Water Treatment, Desanding, Hydrocyclone Deoiling & Water Injection",
+        "Treats produced water separated across the platform using Desander cyclones (with Jetting Water flush), Liquid-Liquid Deoiling Hydrocyclones, and a Produced Water Degasser Drum, followed by Booster & High-Pressure Water Injection Pumps for disposal/reinjection at AQWA or overboard discharge (<30 mg/L OIW)."
+    ),
+    "37": (
+        "System 37 — High-Pressure Water Injection Supply across Bridge to AQWA",
+        "Transfers treated, boosted produced water across the CPP–AQWA Bridge (CPB2) to the AQWA Wellhead Platform for disposal well injection."
+    ),
+    "38": (
+        "System 38 — Fuel Gas Conditioning Package & High/Low-Pressure Fuel Gas Distribution",
+        "Conditions dry gas via pressure letdown, fine coalescing filtration, and electric/hot-oil superheating (>20–25°C above hydrocarbon dew point) to supply clean, condensate-free fuel gas to the Turbo-Compressors, Main Gas Turbine Generators (GTGs), and Flare pilots."
+    ),
+    "40": (
+        "System 40 — Utility Gas, Vessel Blanketing & Flare Pilot/Ignition Gas Distribution",
+        "Distributes low-pressure dry hydrocarbon gas for storage tank/vessel gas blanketing, closed drain purging, and continuous pilot/flame-front ignition gas to the HP and LP Flare tips."
+    ),
+    "42": (
+        "System 42 — High-Pressure (HP) Flare Collection Header, KO Drum & Flare Tip",
+        "Safety relief and blowdown disposal network collecting high-pressure discharges from PSVs, BDVs, and PCVs across the process trains into the HP Flare Knock-Out Drum (separating liquid droplets >300–600 µm) before safe combustion at the sonic HP Flare Tip on the Flare Tower (CPFT)."
+    ),
+    "43": (
+        "System 43 — Low-Pressure (LP) Flare Collection Header, KO Drum & Flare Tip",
+        "Segregated low-pressure relief and vent header collecting low-pressure gas discharges from atmospheric/low-pressure vessels, degassers, and closed drain drums into the LP Flare KO Drum and LP Flare Tip without back-pressure interference from HP blowdowns."
+    ),
+    "45": (
+        "System 45 — Non-Hazardous Open Drain Collection Network",
+        "Gravity deck drainage system collecting rainwater, washdown water, and non-hydrocarbon utility drains from unclassified/non-hazardous platform zones through water-sealed tundishes to the Open Drain Caisson."
+    ),
+    "47": (
+        "System 47 — Segregated LP / MP / HP Closed Drain Headers, Closed Drain Drum & Caisson",
+        "Hard-piped, gas-tight hydrocarbon maintenance drainage network segregated into Low-Pressure (LP), Medium-Pressure (MP), and High-Pressure (HP) Closed Drain headers routing vessel/piping drains to the Closed Drain Drum (degassing to LP Flare) and Closed Drain Transfer Pumps / Caisson."
+    ),
+    "48": (
+        "System 48 — Hazardous Open Drain Collection Network & Open Drain Caisson Pump",
+        "Collects oily deck washdown, skid drip-pan drains, and bund drainage from classified hazardous process areas via liquid-sealed seal pots (preventing vapor migration between fire zones) into the Open Drain Caisson for oil skimming and recovery."
+    ),
+    "49": (
+        "System 49 — CPP Office Building Potable Cold/Hot Water & Sanitary Utilities",
+        "Supplies cold and hot potable water and utility connections to the Central Production Platform Office & Control Building."
+    ),
+    "50": (
+        "System 50 — Instrument Air Desiccant Dryers, Receiver (V-5001) & Distribution",
+        "Dual-tower heatless/heated regenerative desiccant Instrument Air Dryers (achieving Pressure Dew Point ≤ -40°C), wet/dry particulate & coalescing filters, dedicated Instrument Air Receiver (V-5001), priority isolation SDV, and redundant PCV regulation feeding all pneumatic control valves, ESDVs, SDVs, and BDVs."
+    ),
+    "51": (
+        "System 51 — Main Air Compressors (3×50%), Utility Air Receiver (V-5101) & Distribution",
+        "Three rotary-screw Air Compressor packages coordinated by a Master Control Panel supplying compressed air to both the Utility Air Receiver (V-5101: feeding Nitrogen Generation, air hoists, diaphragm pumps, and utility stations) and the prioritized Instrument Air system."
+    ),
+    "52": (
+        "System 52 — Membrane Nitrogen Generator, HP N2 Booster, Receiver (V-5201) & Distribution",
+        "Produces 97–99% pure gaseous Nitrogen from utility air via hollow-fiber Membrane separation, storing LP Nitrogen in Receiver V-5201 (for process purging, hot oil/chemical tank blanketing) and boosting HP Nitrogen for compressor Dry Gas Seal backup."
+    ),
+    "53": (
+        "System 53 — Chemical Storage, Metering Injection Skids & Electrochlorination (Hypochlorite)",
+        "Centralized chemical storage and positive-displacement metering pumps injecting gas/liquid Corrosion Inhibitors, Demulsifiers, Antifoam, Flocculant, and Make-up TEG, plus an Electrochlorination package generating Sodium Hypochlorite for seawater biofouling control."
+    ),
+    "54": (
+        "System 54 — Diesel Fuel Bunkering, Centrifuge Purification, Bulk Storage & Distribution",
+        "Receives marine gas oil / diesel from supply vessels through bunkering filters/meters into West and East Bulk Storage Tanks, removes water and sediment via a disc-stack Diesel Centrifuge, and transfers clean diesel to the GTGs (dual-fuel startup), Diesel Firewater Pumps, and Platform Cranes."
+    ),
+    "55": (
+        "System 55 — Sanitary Black & Grey Water Collection & Sewage Treatment Unit (STU)",
+        "Collects sanitary black and grey wastewater and processes it through biological aeration, clarification, and disinfection in the Sewage Treatment Unit prior to MARPOL-compliant overboard discharge."
+    ),
+    "56": (
+        "System 56 — Waste Heat Recovery Units (WHRU 1 & 2) & Hot Oil (Therminol) Heating Medium Loop",
+        "Closed-loop synthetic thermal fluid (Therminol) heating medium system recovering exhaust heat from the main Gas Turbines via WHRU No.1 & No.2 (equipped with N2-blanketed Expansion Tank, Circulation Pumps, Storage Tank, and Trim Cooler) to supply process heat to the Condensate Stabilizer Reboiler, TEG Reboiler, and Fuel Gas Heater."
+    ),
+    "57": (
+        "System 57 — Platform Service / Utility Water Distribution Network",
+        "Distributes general service water (supplied from the Living Quarters platform via Bridge CPB1) to chemical dilution skids, utility hose stations, cooling makeup, and deck maintenance points."
+    ),
+    "58": (
+        "System 58 — Potable Water, Washdown Water & Demineralized Turbine Wash Water System",
+        "Pressurized storage and distribution of Potable Water (feeding all platform Emergency Safety Showers, Eyewash Stations, and washrooms), Washdown Water, and ultra-pure Demineralized Turbine Wash Water for online/crank washing of Gas Turbine compressors."
+    ),
+    "60": (
+        "System 60 — Main Gas Turbine Generator Packages A, B & C (PK-6001 / PK-6002 / PK-6003)",
+        "Three dual-fuel (Fuel Gas / Diesel) Main Gas Turbine Generator sets providing primary electrical power generation for the entire CPP complex, complete with fuel gas/liquid fuel modules, lube oil cooling, fire suppression, online/crank water wash, and unit control panels."
+    ),
+    "80": (
+        "System 80 — Diesel Firewater Pump Packages & Platform Firewater Ring Main Network",
+        "NFPA-compliant offshore active fire protection backbone comprising independent Diesel-Engine-Driven Firewater Lift Pumps supplying a pressurized CuNi/GRE Firewater Ring Main across the Sub-Cellar, Cellar, Main, and Weather Decks, plus bridge interconnections to LQ (CPB1) and AQWA (CPB2)."
+    ),
+    "82": (
+        "System 82 — Automatic Firewater Deluge & Spray Systems (Fire Zones 1 through 8)",
+        "Dedicated Fire Zone Deluge Valve skid stations (FZ 1–4B on Cellar Deck, FZ 5 on Mezzanine Deck, FZ 6A–6C on Main Deck, FZ 7 on Weather Deck, FZ 8 on Sub-Cellar Deck) triggered automatically by the Fire & Gas (F&G / ICSS) system to provide high-density water spray cooling and fire suppression."
+    ),
+    "91": (
+        "System 91 — West & East Offshore Pedestal Cranes",
+        "Primary diesel-hydraulic West and East Offshore Pedestal Cranes for marine supply vessel cargo handling, connected to platform diesel fuel, utility air, and washdown water headers."
+    ),
 }
 
 
 def build_narrative_for_subsystem(code, desc, sys_num, extracted):
-    """Synthesize a deeply detailed, accurate Vietnamese Process Engineering Dossier tailored to this exact subsystem and its P&ID components."""
+    """Synthesize an authoritative, deeply detailed English Oil & Gas Process Engineering Dossier tailored to this subsystem."""
     sys_title, sys_overview = SYSTEM_GROUP_INFO.get(
         sys_num,
-        (f"Hệ thống {sys_num} — Hệ thống Công nghệ & Tiện ích Giàn CPP", "Hệ thống công nghệ và phụ trợ thuộc tổ hợp Giàn xử lý trung tâm (Central Production Platform - CPP).")
+        (f"System {sys_num} — Offshore CPP Process & Utility System", "Core process and utility system installed on the Central Production Platform (CPP).")
     )
 
     eq_list = extracted["equipment"]
@@ -443,17 +553,15 @@ def build_narrative_for_subsystem(code, desc, sys_num, extracted):
     dwgs = extracted["drawings"]
     tps = extracted["tps"]
 
-    # Decode location prefix
     if code.startswith("CPB1-"):
-        area_name = "Cầu nối giữa Giàn Xử lý Trung tâm CPP và Giàn Nhà ở LQ (CPP–LQ Bridge CPB1)"
+        area_name = "CPP–LQ Interconnecting Bridge (Bridge Link CPB1 to Living Quarters)"
     elif code.startswith("CPB2-"):
-        area_name = "Cầu nối giữa Giàn Xử lý Trung tâm CPP và Giàn Đầu giếng AQWA (CPP–AQWA Bridge CPB2)"
+        area_name = "CPP–AQWA Interconnecting Bridge (Bridge Link CPB2 to AQWA Wellhead Platform)"
     elif code.startswith("CPFT-"):
-        area_name = "Tháp Đuốc Xả Khí (Flare Tower Platform — CPFT)"
+        area_name = "Offshore Flare Tower Platform (CPFT)"
     else:
-        area_name = "Giàn Xử lý Trung tâm Khai thác Khí (Central Production Platform Topside — CPPT)"
+        area_name = "Central Production Platform Topside (CPPT)"
 
-    # Summarize fluid services and piping classes actually found on this subsystem's lines
     fluid_counts = Counter(ln["fluid_code"] for ln in lines_list)
     class_counts = Counter(ln["spec_class"] for ln in lines_list)
     size_counts = Counter(ln["size"] for ln in lines_list)
@@ -462,24 +570,21 @@ def build_narrative_for_subsystem(code, desc, sys_num, extracted):
         top_fluids = [f"{fc} ({FLUID_CODE_MAP.get(fc, fc)})" for fc, _ in fluid_counts.most_common(4)]
         fluid_summary = ", ".join(top_fluids)
     else:
-        # Infer from TPs if lines_list empty
         tp_fcs = Counter()
         for tp in tps:
             parts = tp.split("-")
             if len(parts) >= 5:
                 tp_fcs[parts[4]] += 1
         top_fluids = [f"{fc} ({FLUID_CODE_MAP.get(fc, fc)})" for fc, _ in tp_fcs.most_common(3)]
-        fluid_summary = ", ".join(top_fluids) if top_fluids else "Môi chất công nghệ / tiện ích theo thiết kế hệ thống"
+        fluid_summary = ", ".join(top_fluids) if top_fluids else "Process / Utility Fluid per System Design"
 
     class_summary = ", ".join(
-        f"{pc} [{PIPING_CLASS_MAP.get(pc, 'Piping Spec ' + pc)}]"
+        f"{pc} [{PIPING_CLASS_MAP.get(pc, 'Piping Class ' + pc)}]"
         for pc, _ in class_counts.most_common(3)
-    ) if class_counts else "Theo tiêu chuẩn Piping Class của hệ thống trên bản vẽ P&ID"
+    ) if class_counts else "As per P&ID Piping Material Specification"
 
-    size_summary = ", ".join(f"{sz} ({cnt} tuyến)" for sz, cnt in size_counts.most_common(6)) if size_counts else "Đa kích cỡ theo nhánh công nghệ"
+    size_summary = ", ".join(f"{sz} ({cnt} lines)" for sz, cnt in size_counts.most_common(6)) if size_counts else "Multi-diameter process/utility headers & branches"
 
-    # Extract key tags for inline citation in the engineering narrative
-    eq_citations = [f"{e['tag']} ({e['name']})" if e.get("name") else e["tag"] for e in eq_list[:6]]
     psv_citations = [f"{v['tag']}" + (f" [{v['note']}]" if v.get("note") else "") for v in valves["safety_relief"][:6]]
     sdv_citations = [f"{v['tag']}" + (f" [{v['note']}]" if v.get("note") else "") for v in valves["shutdown_blowdown"][:6]]
     pcv_citations = [f"{v['tag']}" + (f" [{v['note']}]" if v.get("note") else "") for v in valves["control_regulating"][:8]]
@@ -491,150 +596,146 @@ def build_narrative_for_subsystem(code, desc, sys_num, extracted):
     to_ties = [t for t in tie_ins if t["dir"] == "TO"]
     other_ties = [t for t in tie_ins if t["dir"] not in ("FROM", "TO")]
 
-    # Build Section 1: Purpose & Role
+    # Section 1: Process Purpose & System Role
     purpose_paragraphs = [
-        f"Subsystem **{code} ({desc})** trực thuộc **{sys_title}**, được bố trí tại khu vực **{area_name}**, trải dài trên **{len(dwgs)} bản vẽ P&ID** và được phân chia thành **{len(tps)} gói thử áp (Hydrotest Packages)**.",
-        f"**Vai trò trong dây chuyền công nghệ giàn CPP:** {sys_overview}",
-        f"**Phạm vi môi chất & cấp đường ống thực tế trên P&ID:** Subsystem này vận chuyển và xử lý môi chất **{fluid_summary}**, với dải kích cỡ ống gồm **{size_summary}** và cấp vật liệu đường ống (Piping Class) **{class_summary}**."
+        f"Subsystem **{code} ({desc})** is an integral part of **{sys_title}**, installed within the **{area_name}**, spanning **{len(dwgs)} P&ID drawings** and subdivided into **{len(tps)} Hydrotest Packages (`TP-...`)** for pre-commissioning mechanical integrity verification.",
+        f"**Process Function & Platform Role:** {sys_overview}",
+        f"**Fluid Service & Piping Specification Envelope:** This subsystem handles **{fluid_summary}**, utilizing line sizes of **{size_summary}** across piping material classes **{class_summary}**."
     ]
     if eq_list:
         eq_specs_preview = []
         for e in eq_list[:4]:
             sp_txt = "; ".join(e.get("specs", [])[:3])
-            eq_specs_preview.append(f"**{e['tag']}** (*{e.get('name', 'Thiết bị chính')}*{(f' — {sp_txt}' if sp_txt else '')})")
+            eq_specs_preview.append(f"**{e['tag']}** (*{e.get('name', 'Major Process Equipment')}*{(f' — {sp_txt}' if sp_txt else '')})")
         purpose_paragraphs.append(
-            "Các thiết bị công nghệ trọng yếu trực tiếp nằm trong hoặc kết nối sát với phạm vi của Subsystem gồm: " + "; ".join(eq_specs_preview) + "."
+            "**Associated Major Equipment on P&ID:** Key tagged equipment directly serviced by or integrated within this subsystem includes: " + "; ".join(eq_specs_preview) + "."
         )
 
-    # Build Section 2: Detailed Operating Principle & Process Flow
+    # Section 2: Detailed Step-by-Step Operating Philosophy & Process Flow
     flow_steps = []
-    # Step 1: Upstream Source
     if from_ties:
-        src_strs = [f"**{t['desc']}** (bản vẽ `{t['target_dwg']}`)" for t in from_ties[:5]]
+        src_strs = [f"**{t['desc']}** (Drawing `{t['target_dwg']}`)" for t in from_ties[:5]]
         flow_steps.append(
-            f"**1. Nguồn cấp đầu vào (Upstream Feed & Tie-ins):** Dòng môi chất đi vào phạm vi Subsystem `{code}` thông qua các điểm đấu nối liên bản vẽ từ: " + ", ".join(src_strs) + "."
+            f"**1. Upstream Feed & Battery Limit Tie-Ins:** Process/utility fluid enters the battery limit of Subsystem `{code}` via off-page inter-drawing connections from: " + ", ".join(src_strs) + "."
         )
     elif other_ties:
         src_strs = [f"**{t['desc']}** (`{t['target_dwg']}`)" for t in other_ties[:4]]
         flow_steps.append(
-            f"**1. Điểm đấu nối giao diện (Boundary Interfaces):** Subsystem `{code}` kết nối liên thông với các bản vẽ kế cận qua: " + ", ".join(src_strs) + "."
+            f"**1. System Interface Connections:** Subsystem `{code}` interfaces with adjacent P&ID circuits via: " + ", ".join(src_strs) + "."
         )
     else:
         flow_steps.append(
-            f"**1. Nguồn cấp & Giao diện đầu vào:** Môi chất được cấp vào Subsystem `{code}` từ cụm thiết bị thượng nguồn trên bản vẽ `{dwgs[0]['dwg'] if dwgs else 'P&ID'}` qua hệ thống van chặn cô lập đầu vào."
+            f"**1. Upstream Supply & Isolation:** Feed enters Subsystem `{code}` from the upstream generation/separation header on drawing `{dwgs[0]['dwg'] if dwgs else 'P&ID'}` through manual/automated battery-limit isolation valves."
         )
 
-    # Step 2: Main Piping & Equipment Processing
     sample_lines = [f"`{ln['line_no']}`" for ln in lines_list[:8]]
     if eq_list:
         eq_detail_lines = []
         for e in eq_list[:4]:
             sp_str = " | ".join(e.get("specs", []))
-            eq_detail_lines.append(f"**{e['tag']} — {e.get('name', '')}** ({sp_str if sp_str else 'trên bản vẽ ' + e['dwg']})")
+            eq_detail_lines.append(f"**{e['tag']} — {e.get('name', '')}** ({sp_str if sp_str else 'on drawing ' + e['dwg']})")
         flow_steps.append(
-            f"**2. Đi qua Thiết bị chính & Biến đổi công nghệ:** Dòng môi chất đi theo các tuyến ống chính ({', '.join(sample_lines) if sample_lines else 'trên bản vẽ'}) vào thiết bị công nghệ trung tâm: "
+            f"**2. Core Equipment Routing & Process Operation:** Fluid is routed through primary process piping ({', '.join(sample_lines) if sample_lines else 'highlighted on P&ID'}) into the main equipment: "
             + "; ".join(eq_detail_lines)
-            + ". Tại đây thực hiện quá trình tồn trữ đệm / phân tách pha / trao đổi nhiệt / tăng áp theo thông số vận hành thiết kế của thiết bị."
+            + ". Within this equipment envelope, the system performs residence-time holdup, phase separation, heat transfer, or pressure boosting in accordance with the design operating pressure and temperature envelope."
         )
     else:
         flow_steps.append(
-            f"**2. Mạng lưới Tuyến ống & Phân phối công nghệ:** Subsystem `{code}` đóng vai trò là tuyến ống gom / phân phối công nghệ gồm **{len(lines_list)} tuyến ống định danh** (tiêu biểu: {', '.join(sample_lines) if sample_lines else 'các nhánh ống được đánh dấu màu trên P&ID'}), kết nối xuyên suốt qua **{len(dwgs)} bản vẽ** để dẫn môi chất giữa các cụm thiết bị."
+            f"**2. Header Distribution & Interconnecting Piping Network:** Subsystem `{code}` operates as a critical collection/distribution piping network comprising **{len(lines_list)} tagged lines** (including {', '.join(sample_lines) if sample_lines else 'the color-highlighted branches on P&ID'}), routing fluid across **{len(dwgs)} P&ID sheets** with double-block or manual isolation valves at each branch take-off."
         )
 
-    # Step 3: Regulation & Flow Control
     if pcv_citations or tx_citations:
         ctrl_parts = []
         if pcv_citations:
-            ctrl_parts.append("cụm van điều chỉnh / tiết lưu **" + ", ".join(pcv_citations) + "**")
+            ctrl_parts.append("control / regulating valves **" + ", ".join(pcv_citations) + "**")
         if tx_citations:
-            ctrl_parts.append("các bộ truyền tín hiệu & điều khiển **" + ", ".join(tx_citations) + "**")
+            ctrl_parts.append("process transmitters & controllers **" + ", ".join(tx_citations) + "**")
         flow_steps.append(
-            f"**3. Điều hòa Áp suất, Lưu lượng & Mức (Process Regulation):** Trên tuyến công nghệ của `{code}`, chế độ làm việc ổn định được duy trì tự động bởi "
-            + " kết hợp với ".join(ctrl_parts)
-            + ". Các van điều khiển này giữ áp suất/lưu lượng/mức chất lỏng trong dải cài đặt, đồng thời có tuyến bypass hoặc cụm van song song để bảo dưỡng trực tuyến mà không làm gián đoạn hệ thống."
+            f"**3. Dynamic Process Control (Pressure, Level & Flow Regulation):** Steady-state operating parameters within `{code}` are automatically modulated by "
+            + " operating in closed-loop feedback with ".join(ctrl_parts)
+            + ". Control valve stations are configured with isolation block valves and manual globe bypass valves (`VGL`) to permit online maintenance without interrupting platform operations."
         )
 
-    # Step 4: Downstream Delivery & Drainage/Venting
     drain_lines = [f"`{ln['line_no']}`" for ln in lines_list if ln["fluid_code"] in ("DG", "DC", "DP", "AV", "VH", "VL", "VF")][:6]
     if to_ties:
-        dst_strs = [f"**{t['desc']}** (bản vẽ `{t['target_dwg']}`)" for t in to_ties[:6]]
+        dst_strs = [f"**{t['desc']}** (Drawing `{t['target_dwg']}`)" for t in to_ties[:6]]
         flow_steps.append(
-            f"**4. Cấp đi các hộ tiêu thụ hạ nguồn & Xả đáy / Xả khí (Downstream Delivery & Drains/Vents):** Sau khi qua cụm xử lý/điều áp của `{code}`, dòng chính được dẫn tiếp tới: "
+            f"**4. Downstream Distribution, Venting & Drainage:** Conditioned fluid from `{code}` is delivered downstream to: "
             + ", ".join(dst_strs)
-            + (f". Các nhánh xả đáy / xả khí phụ trợ ({', '.join(drain_lines)}) dẫn chất lỏng ngưng tụ hoặc khí xả về hệ thống Drain / Flare tương ứng." if drain_lines else ".")
+            + (f". Auxiliary drain and vent branches ({', '.join(drain_lines)}) route accumulated liquids or relief gas to the respective Closed/Open Drain or Flare headers." if drain_lines else ".")
         )
     elif drain_lines:
         flow_steps.append(
-            f"**4. Tuyến phân phối đầu ra & Xả đáy / Xả khí:** Dòng chính cấp tới các hộ tiêu thụ trên giàn, trong khi phần chất lỏng đọng hoặc khí xả bảo vệ được gom qua các nhánh {', '.join(drain_lines)} về hệ thống thu gom an toàn."
+            f"**4. Downstream Delivery & Auxiliary Drains/Vents:** Main flow is distributed to downstream platform consumers, while low-point liquid drains and high-point vents ({', '.join(drain_lines)}) discharge safely to the platform drainage and vent collection headers."
         )
 
-    # Build Section 3: Control, ESD/PSD Interlocks & Safety Protection
+    # Section 3: Process Control, ESD/PSD Interlocks & Overpressure Protection
     safety_points = []
     if psv_citations:
         safety_points.append(
-            f"**Bảo vệ chống quá áp (Overpressure Protection — PSV/TSV):** Hệ thống được trang bị van an toàn **{', '.join(psv_citations)}** để xả áp bảo vệ bình chịu áp / tuyến ống khi xảy ra kịch bản tắc nghẽn đầu ra (Blocked Outlet), hỏng van điều áp hoặc đám cháy bên ngoài (Fire Case) theo tiêu chuẩn API 520/521. Các van chặn trước/sau PSV thường có khóa liên động cơ khí (`SPKY` / `CSO` / `LO`) đảm bảo luôn có tối thiểu 100% công suất xả mở trực tuyến."
+            f"**Overpressure Protection (PSV / TSV Relief Philosophy):** Equipment and piping within `{code}` are protected against blocked-outlet, control-valve failure, thermal expansion, and external fire-case overpressure per API RP 520/521 by pressure relief valves **{', '.join(psv_citations)}**. Upstream/downstream isolation block valves on dual PSV configurations incorporate Castell/Fortress mechanical key interlocks (`SPKY` / `CSO` / `LO`) to guarantee 100% relief capacity online at all times."
         )
     if sdv_citations or trip_citations:
         safety_points.append(
-            f"**Đóng ngắt khẩn cấp & Liên động bảo vệ (ESD / PSD Interlocks):** Khi các cảm biến giám sát phát hiện thông số vượt ngưỡng nguy hiểm ({'như **' + ', '.join(trip_citations) + '**' if trip_citations else 'PAHH/PALL/LAHH/LALL'}), hệ thống bảo vệ ICSS/SIS sẽ kích hoạt đóng/mở các van tự động (**{', '.join(sdv_citations) if sdv_citations else 'SDV/BDV/XV liên quan'}**) về vị trí an toàn (`Fail-Close` hoặc `Fail-Open`) nhằm cô lập nguồn cấp, bảo vệ phần hệ thống ưu tiên hoặc xả áp khẩn cấp."
+            f"**Emergency Shutdown (ESD), Process Shutdown (PSD) & SIS Interlocks:** Upon detection of abnormal process excursions by Safety Instrumented System (SIS) initiators ({'such as **' + ', '.join(trip_citations) + '**' if trip_citations else 'PAHH / PALL / LAHH / LALL voting logic'}), the Integrated Control and Safety System (ICSS) de-energizes solenoid valves (`SDY`/`BDY`) to drive automated shutdown/blowdown valves (**{', '.join(sdv_citations) if sdv_citations else 'associated SDV/BDV/XV valves'}**) to their fail-safe state (`Fail-Close` for isolation or `Fail-Open` for depressurization/priority shedding)."
         )
     if gauge_citations:
         safety_points.append(
-            f"**Giám sát tại chỗ (Local Instrumentation):** Kỹ sư vận hành hiện trường (Field Operator) theo dõi trực tiếp trạng thái thiết bị qua các đồng hồ áp suất, nhiệt độ và kính ngắm mức tại chỗ: **{', '.join(gauge_citations)}**."
+            f"**Local Field Monitoring & Operator Verification:** Field operators monitor real-time local pressure, differential pressure, temperature, and liquid level directly at the skid/vessel via local gauges and sight glasses: **{', '.join(gauge_citations)}**."
         )
     if not safety_points:
         safety_points.append(
-            "**Cách ly & Bảo vệ cơ học:** Tuyến ống được bảo vệ theo phân cấp áp suất thiết kế (Piping Class), trang bị đầy đủ các van chặn cô lập (`VB`), van một chiều chống chảy ngược (`VC`) và van xả khí điểm cao / xả cặn điểm thấp phục vụ vận hành và cô lập LOTO (Lock-Out Tag-Out) an toàn."
+            "**Mechanical Isolation & Piping Integrity:** The piping circuit is designed to the governing ASME B31.3 pressure-temperature rating (Piping Class), equipped with manual block valves (`VB`), non-return check valves (`VC`) to prevent backflow, and high-point vents / low-point drains for positive LOTO (Lock-Out / Tag-Out) isolation."
         )
 
-    # Build Section 4: Process Flow Block Diagram Nodes (for interactive visual flowchart in UI!)
+    # Section 4: Flow Diagram Blocks
     flow_diagram = {
         "upstream": [
-            {"title": t["desc"][:42] or "Nguồn cấp Upstream", "sub": t["target_dwg"]}
+            {"title": t["desc"][:46] or "Upstream Feed Tie-In", "sub": t["target_dwg"]}
             for t in (from_ties[:3] or other_ties[:2])
-        ] or [{"title": f"Nguồn cấp hệ thống {sys_num}", "sub": dwgs[0]["dwg"] if dwgs else "Upstream"}],
+        ] or [{"title": f"System {sys_num} Upstream Supply", "sub": dwgs[0]["dwg"] if dwgs else "Upstream Battery Limit"}],
         "core": (
-            [{"title": f"{e['tag']} — {e.get('name','')[:30]}", "sub": e["dwg"]} for e in eq_list[:3]]
-            + [{"title": f"Tuyến ống {ln['line_no']}", "sub": f"{ln['size']} • Class {ln['spec_class']}"} for ln in lines_list[:3]]
-        )[:4] or [{"title": f"Mạng ống {code}", "sub": f"{len(dwgs)} bản vẽ P&ID"}],
+            [{"title": f"{e['tag']} — {e.get('name','')[:32]}", "sub": e["dwg"]} for e in eq_list[:3]]
+            + [{"title": f"Line {ln['line_no']}", "sub": f"Size {ln['size']} • Class {ln['spec_class']}"} for ln in lines_list[:3]]
+        )[:4] or [{"title": f"Subsystem {code} Piping", "sub": f"Across {len(dwgs)} P&ID Drawings"}],
         "control_safety": (
-            [{"title": v["tag"], "sub": v.get("note") or "Van an toàn / Xả áp"} for v in valves["safety_relief"][:2]]
-            + [{"title": v["tag"], "sub": v.get("note") or "Van đóng ngắt SDV/BDV"} for v in valves["shutdown_blowdown"][:2]]
-            + [{"title": v["tag"], "sub": v.get("note") or "Van điều khiển PCV/LCV"} for v in valves["control_regulating"][:2]]
-        )[:4] or [{"title": f"{len(valves['manual_check'])} Van chặn / Một chiều", "sub": "Cô lập & Bảo vệ nhánh"}],
+            [{"title": v["tag"], "sub": v.get("note") or "Overpressure Relief Valve"} for v in valves["safety_relief"][:2]]
+            + [{"title": v["tag"], "sub": v.get("note") or "Automated Shutdown / Blowdown"} for v in valves["shutdown_blowdown"][:2]]
+            + [{"title": v["tag"], "sub": v.get("note") or "Modulating Control Valve"} for v in valves["control_regulating"][:2]]
+        )[:4] or [{"title": f"{len(valves['manual_check'])} Block & Check Valves", "sub": "Branch Isolation & Backflow Prevention"}],
         "downstream": [
-            {"title": t["desc"][:42] or "Hộ tiêu thụ Downstream", "sub": t["target_dwg"]}
+            {"title": t["desc"][:46] or "Downstream Consumer Tie-In", "sub": t["target_dwg"]}
             for t in (to_ties[:3] or other_ties[2:4])
-        ] or [{"title": "Hộ tiêu thụ / Phân phối hạ nguồn", "sub": dwgs[-1]["dwg"] if dwgs else "Downstream"}],
+        ] or [{"title": "Downstream Consumers & Headers", "sub": dwgs[-1]["dwg"] if dwgs else "Downstream Battery Limit"}],
     }
 
-    # Build Section 5: Commissioning & Operations Checklist tailored to system category
+    # Section 5: Pre-Commissioning, Commissioning & Operations Checklist
     if sys_num in ("50", "51", "52"):
         comm_checklist = [
-            "Kiểm tra thổi sạch đường ống (Air Blowing / Drying), kiểm tra độ sạch bên trong bình tích (`V-5001` / `V-5101` / `V-5201`) và lớp phủ chống ăn mòn nội bộ trước khi đóng nắp manhole.",
-            "Kiểm tra điểm sương khí điều khiển (Pressure Dew Point ≤ -40°C) và độ tinh khiết Nitơ trước khi cấp vào mạng phân phối tới các van điều khiển/SDV.",
-            "Thử kín (Pneumatic / Service Leak Test) toàn bộ các gói `TP-...` theo đúng ranh giới mặt bích mù (Spade/Blind) màu đỏ trên bản vẽ Hydrotest.",
-            "Test liên động đóng van ưu tiên (ví dụ `PALL-5005` đóng `SDV-5004` ở `8.62 barg`) và căn chỉnh tuần tự các ngưỡng áp suất `PCV` để đảm bảo phân cấp ưu tiên khí điều khiển.",
-            "Kiểm tra khóa liên động cơ khí (`SPKY`) trên cụm van chặn trước/sau các van an toàn `PSV`."
+            "Execute high-velocity dry air blowing and cleanliness inspection of all piping headers and internal coating of air/nitrogen receivers (`V-5001` / `V-5101` / `V-5201`) prior to final manhole boxing-up.",
+            "Verify Instrument Air Pressure Dew Point (PDP ≤ -40°C at operating pressure) and Nitrogen purity (≥ 97–99% N2) before energizing pneumatic instrument headers.",
+            "Complete pneumatic/service leak testing of all Hydrotest Packages (`TP-...`) strictly within the red boundary flags indicated on the P&ID markup drawings.",
+            "Perform functional loop & cause-and-effect testing of priority load-shedding interlocks (e.g., low-low pressure trip `PALL-5005` closing `SDV-5004` at `8.62 barg`) and verify staged `PCV` pressure setpoints.",
+            "Verify mechanical key-interlock sequences (`SPKY`) on dual `PSV` isolation block valves (`CSO`/`CSC`)."
         ]
     elif sys_num in ("80", "82"):
         comm_checklist = [
-            "Thực hiện thử áp lực thủy tĩnh (Hydrotest) và súc rửa tốc độ cao (Flushing) toàn bộ mạng ống vòng `Ring Main` và nhánh `Deluge` để loại bỏ hoàn toàn cặn bẩn làm tắc đầu phun (Spray Nozzles).",
-            "Kiểm tra kích hoạt van tràn ngập (Deluge Valve) ở cả 3 chế độ: Tín hiệu Solenoid tự động từ F&G, Nút nhấn khẩn cấp tại chỗ (Local Manual Release) và Mở tay bypass.",
-            "Đo kiểm lưu lượng, áp suất tại đầu phun xa nhất của từng Fire Zone (`FZ 1` đến `FZ 8`) và kiểm tra thoát nước tự chảy (`DG`) sau khi kết thúc phun thử."
+            "Complete hydrostatic pressure testing and high-velocity flushing of all Firewater Ring Main (`CPPT-80-*`) and Deluge (`CPPT-82-*`) piping prior to installing spray nozzles to prevent nozzle plugging.",
+            "Conduct Deluge Valve trip testing across all activation modes: automatic F&G solenoid actuation, Local Manual Release Station (LMRS), and manual bypass line operation.",
+            "Perform full-flow wet discharge or nozzle air-test verification for each Fire Zone (`FZ 1` through `FZ 8`) and confirm free gravity drainage (`DG`) after system reset."
         ]
     elif sys_num in ("42", "43", "45", "47", "48"):
         comm_checklist = [
-            "Kiểm tra độ dốc tự chảy (Slope verification) của toàn bộ tuyến ống Flare Header và Drain Header về phía KO Drum / Closed Drain Drum / Caisson, tuyệt đối không để túi đọng lỏng (Liquid pockets).",
-            "Đối với hệ thống Closed Drain & Flare: thực hiện đuổi khí oxy bằng Nitơ (N2 Purging < 1% vol O2) trước khi đưa hydrocarbon vào hệ thống.",
-            "Đối với hệ thống Open Drain: châm đầy nước vào toàn bộ các bẫy nước (Seal Pots / Water Seals) để ngăn khí cháy lan giữa các phân vùng nguy hiểm."
+            "Verify continuous positive free-draining slope across all HP/LP Flare headers and Closed/Open Drain headers toward the KO Drums / Closed Drain Drum / Caissons with zero liquid pockets.",
+            "For Flare and Closed Drain circuits: perform Nitrogen purging to reduce oxygen concentration below < 1.0% vol O2 prior to hydrocarbon introduction.",
+            "For Hazardous and Non-Hazardous Open Drain networks: fill and verify liquid levels in all deck water-seal pots / seal loops to prevent vapor migration between fire zones."
         ]
     else:
         comm_checklist = [
-            f"Hoàn tất thử áp lực (Hydrotest / Pneumatic Test) cho toàn bộ **{len(tps)} gói TP** thuộc Subsystem `{code}`, tháo bỏ các mặt bích mù thử áp (Test Spades/Blinds) và lắp trả đúng chủng loại gioăng quy định.",
-            "Thực hiện làm sạch hóa chất / thổi khô (Cleaning, Drying & Dew-pointing) và đuổi khí trơ bằng Nitơ (N2 Purging đạt O2 < 1%) đối với toàn bộ không gian chứa hydrocarbon.",
-            "Kiểm tra hành trình (Stroke Test & Loop Check) các van `SDV`, `BDV`, `PCV`, `LCV` và hiệu chuẩn các thiết bị đo `PIT`, `LIT`, `FIT`, `TIT` kết nối về hệ thống điều khiển trung tâm ICSS.",
-            "Xác nhận trạng thái các van khóa mở/đóng theo thiết kế (`LO` / `LC` / `CSO` / `CSC`) và biên bản hiệu chuẩn van an toàn (`PSV`) trước khi nạp môi chất công nghệ (Hydrocarbon-In)."
+            f"Complete hydrostatic / pneumatic pressure testing across all **{len(tps)} Hydrotest Packages (`TP-...`)** belonging to Subsystem `{code}` between the designated red boundary flags, followed by de-spading and final gasket reinstatement (Flange Management / Joint Integrity).",
+            "Execute line flushing, chemical cleaning (where required), drying, and Nitrogen purging / inerting (< 1% vol O2) of all hydrocarbon-wetted equipment and piping.",
+            "Perform full-stroke testing, fail-safe closure verification, and ICSS loop checks for all `SDV`, `BDV`, `PCV`, and `LCV` valves, and calibrate field transmitters (`PIT`, `LIT`, `FIT`, `TIT`).",
+            "Verify Car-Seal-Open (`CSO` / `LO`) and Car-Seal-Closed (`CSC` / `LC`) valve lineup and valid `PSV` bench-test certification prior to Hydrocarbon-In / RFSU (Ready For Start-Up)."
         ]
 
     return {
@@ -670,7 +771,6 @@ def main():
     for pno in range(1, len(doc_h) + 1):
         hp_analysis = analyze_single_page(doc_h[pno - 1])
         hydro_page_cache[pno] = hp_analysis
-        # Also enrich page_tags with paired bubbles & line numbers so equipment search finds PSV-5001A, PCV-5012, PIT-5004!
         pt_list = page_tags.get(str(pno), [])
         existing_keys = set((x[0], round(x[1], 2), round(x[2], 2)) for x in pt_list)
         for b in hp_analysis["bubbles"]:
@@ -689,18 +789,16 @@ def main():
                 pt_list.append([tu, bx[0], bx[1], bx[2], bx[3]])
         page_tags[str(pno)] = pt_list
 
-    print("2/3 Building detailed P&ID dossiers for all 167 Subsystems...")
+    print("2/3 Building detailed English Oil & Gas P&ID dossiers for all 167 Subsystems...")
     dossiers = {}
 
     for code, s_cat in sorted(idx["subsystems"].items()):
         desc = s_cat["desc"] or FALLBACK_SUBSYS_DESC.get(code, f"Subsystem {code}")
-        s_cat["desc"] = desc  # Backfill into pid_index.json too!
+        s_cat["desc"] = desc
         parts = code.split("-")
         sys_num = parts[1] if len(parts) >= 2 else "00"
 
-        # Gather all pages where this subsystem appears:
-        # Prefer subsys_pages; if a subsystem only appears in hydro_pages (like CPPT-80-02, 82-01..12), use hydro_pages!
-        page_tasks = []  # (source, pno, dwg, polys_list, full_bbox)
+        page_tasks = []
         seen_dwgs = set()
         for pref in s_cat["pages"]:
             sp = pref["page"]
@@ -710,7 +808,6 @@ def main():
             s_geom = sp_info["subsystems"].get(code, {})
             page_tasks.append(("subsys", sp, dwg, s_geom.get("polys", []), s_geom.get("full_bbox"), pref.get("zones", [])))
 
-        # Also check hydro_pages for any TP belonging to this subsystem on drawings not in subsys_pages
         for tp_code in s_cat["tps"]:
             tp_obj = idx["tps"].get(tp_code, {})
             for pref in tp_obj.get("pages", []):
@@ -752,9 +849,7 @@ def main():
                 "zones": zones,
             })
 
-            # 1) Match Equipment on this page
             for eq_tag, eh in p_ana["eq_headers"].items():
-                # Check if canvas instances of eq_tag are near segs, OR if eq_tag digits start with sys_num
                 c_pts = p_ana["canvas_eq_positions"].get(eq_tag, [])
                 min_d = min((min_dist_to_segments(cx, cy, segs) for cx, cy, _ in c_pts), default=9999.0)
                 eq_num_m = re.search(r'-(\d{2})', eq_tag)
@@ -769,7 +864,6 @@ def main():
                         "box": c_box,
                     }
 
-            # Also check canvas equipment tags that might not have a top header block
             for eq_tag, c_pts in p_ana["canvas_eq_positions"].items():
                 if eq_tag in eq_map:
                     continue
@@ -777,14 +871,13 @@ def main():
                     if min_dist_to_segments(cx, cy, segs) <= 85 * scale:
                         eq_map[eq_tag] = {
                             "tag": eq_tag,
-                            "name": "Thiết bị trên bản vẽ P&ID",
+                            "name": "Process Equipment / Package on P&ID",
                             "specs": [],
                             "dwg": dwg,
                             "box": c_box,
                         }
                         break
 
-            # 2) Match Pipe Line Numbers along segs (<= 36pt)
             for ln in p_ana["pipe_lines"]:
                 if min_dist_to_segments(ln["cx"], ln["cy"], segs) <= 36 * scale:
                     line_map[ln["line_no"]] = {
@@ -797,7 +890,6 @@ def main():
                         "box": ln["box"],
                     }
 
-            # 3) Match Bubbles (Valves & Instruments) along segs (<= 68pt)
             for b in p_ana["bubbles"]:
                 d_seg = min_dist_to_segments(b["cx"], b["cy"], segs)
                 if d_seg > 68 * scale:
@@ -827,7 +919,6 @@ def main():
                 else:
                     inst_tx[tag] = item
 
-            # 4) Match Manual Valves along segs (<= 34pt)
             for mv in p_ana["manual_valves"]:
                 if min_dist_to_segments(mv["cx"], mv["cy"], segs) <= 34 * scale:
                     valve_manual[mv["tag"]] = {
@@ -837,7 +928,6 @@ def main():
                         "box": mv["box"],
                     }
 
-            # 5) Match Off-Page Connectors near segs (<= 98pt)
             for op in p_ana["offpage"]:
                 if op["target_dwg"] == dwg:
                     continue
@@ -882,7 +972,7 @@ def main():
             **extracted,
         }
 
-    print("3/3 Saving subsys_dossiers.json, updated pid_index.json & enriched page_tags.json...")
+    print("3/3 Saving English subsys_dossiers.json, updated pid_index.json & enriched page_tags.json...")
     with open(DOSSIERS_PATH, "w", encoding="utf-8") as f:
         json.dump(dossiers, f, ensure_ascii=False, separators=(",", ":"))
     with open(INDEX_PATH, "w", encoding="utf-8") as f:
@@ -893,19 +983,7 @@ def main():
     doc_s.close()
     doc_h.close()
     sz_mb = os.path.getsize(DOSSIERS_PATH) / (1024 * 1024)
-    print(f"Done! Saved {len(dossiers)} subsystem dossiers to {DOSSIERS_PATH} ({sz_mb:.2f} MB)")
-    # Print sample summary for CPPT-50-05 and CPPT-10-01
-    for sample_code in ("CPPT-50-05", "CPPT-10-01", "CPPT-51-04"):
-        d_s = dossiers[sample_code]
-        print(f"\n--- SAMPLE DOSSIER: {sample_code} ({d_s['desc']}) ---")
-        print(f"  Equipment ({len(d_s['equipment'])}): {[e['tag'] + ': ' + e['name'] for e in d_s['equipment']]}")
-        print(f"  Lines ({len(d_s['lines'])}): {[l['line_no'] for l in d_s['lines'][:10]]}")
-        print(f"  PSVs: {[v['tag'] for v in d_s['valves']['safety_relief']]}")
-        print(f"  SDVs: {[v['tag'] for v in d_s['valves']['shutdown_blowdown']]}")
-        print(f"  PCVs: {[v['tag'] for v in d_s['valves']['control_regulating']]}")
-        print(f"  Manual valves: {len(d_s['valves']['manual_check'])} tags")
-        print(f"  Instruments (Tx/Trips/Gauges): {len(d_s['instruments']['transmitters_controllers'])} / {len(d_s['instruments']['alarms_trips'])} / {len(d_s['instruments']['local_gauges'])}")
-        print(f"  Tie-ins ({len(d_s['tie_ins'])}): {[(t['dir'], t['target_dwg'], t['desc']) for t in d_s['tie_ins'][:5]]}")
+    print(f"Done! Saved {len(dossiers)} English subsystem dossiers to {DOSSIERS_PATH} ({sz_mb:.2f} MB)")
 
 
 if __name__ == "__main__":

@@ -1,82 +1,92 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Subsys Introduction — Hồ sơ Công nghệ &amp; Thiết bị P&amp;ID Giàn CPP</title>
+  <title>Subsys Introduction — CPP Process Engineering &amp; Equipment Dossier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-deep: #070b14;
-      --bg-panel: #0f172a;
-      --bg-card: #162033;
-      --bg-card-alt: #1c2942;
-      --border: rgba(148, 163, 184, 0.18);
-      --border-strong: rgba(148, 163, 184, 0.34);
+      --bg-deep: #060a12;
+      --bg-panel: #0e1628;
+      --bg-card: #152138;
+      --bg-card-alt: #1b2a46;
+      --border: rgba(148, 163, 184, 0.2);
+      --border-strong: rgba(148, 163, 184, 0.36);
       --text-main: #f8fafc;
-      --text-sub: #cbd5e1;
+      --text-sub: #dbeafe;
       --text-muted: #94a3b8;
       --accent: #38bdf8;
       --emerald: #10b981;
       --amber: #f59e0b;
       --rose: #f43f5e;
       --violet: #a855f7;
+      --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Consolas', monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: var(--bg-deep);
       color: var(--text-main);
-      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-      line-height: 1.6;
+      font-family: var(--font-sans);
+      font-size: 16.5px;
+      line-height: 1.72;
       min-height: 100vh;
+      width: 100%;
     }
 
-    /* TOP STICKY BAR */
+    /* TOP STICKY BAR — FULL WIDTH */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 100;
-      background: rgba(11, 17, 32, 0.94);
-      backdrop-filter: blur(14px);
+      background: rgba(9, 14, 26, 0.95);
+      backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
-      padding: 10px 20px;
+      padding: 13px 32px;
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 18px;
       flex-wrap: wrap;
+      width: 100%;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       font-weight: 800;
-      font-size: 14.5px;
+      font-size: 17px;
       color: #fff;
       text-decoration: none;
+      letter-spacing: -0.2px;
     }
     .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
       background: linear-gradient(135deg, #0ea5e9, #6366f1);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
-      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+      font-size: 19px;
+      box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);
     }
     .subsys-select-wrap {
       flex: 1;
-      min-width: 240px;
-      max-width: 460px;
+      min-width: 280px;
+      max-width: 620px;
     }
     #subsysSelect {
       width: 100%;
-      background: #131d31;
+      background: #131e35;
       border: 1.5px solid var(--border-strong);
       color: #fff;
-      padding: 8px 12px;
-      border-radius: 9px;
-      font-size: 13.5px;
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-family: var(--font-sans);
+      font-size: 15.5px;
       font-weight: 600;
       outline: none;
       cursor: pointer;
@@ -85,49 +95,50 @@
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
       margin-left: auto;
     }
     .btn {
-      background: #17233b;
+      background: #17243f;
       border: 1px solid var(--border-strong);
-      color: #e2e8f0;
-      height: 36px;
-      padding: 0 14px;
-      border-radius: 8px;
-      font-size: 12.5px;
-      font-weight: 600;
+      color: #f1f5f9;
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 10px;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       text-decoration: none;
       transition: all 0.15s;
       white-space: nowrap;
     }
-    .btn:hover { background: #223456; border-color: var(--accent); color: #fff; }
+    .btn:hover { background: #22355b; border-color: var(--accent); color: #fff; }
     .btn.primary {
       background: linear-gradient(135deg, #0284c7, #2563eb);
       border-color: #38bdf8;
       color: #fff;
-      box-shadow: 0 3px 12px rgba(2, 132, 199, 0.35);
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
     }
 
-    /* CONTAINER */
+    /* FULL-WIDTH CONTAINER (100% VIEWPORT WIDTH) */
     .container {
-      max-width: 1340px;
-      margin: 0 auto;
-      padding: 22px 20px 60px;
+      width: 100%;
+      max-width: 100%;
+      padding: 26px 34px 72px;
     }
 
     /* HERO BANNER */
     .hero {
-      background: linear-gradient(135deg, rgba(22, 32, 51, 0.96) 0%, rgba(15, 23, 42, 0.98) 100%);
+      background: linear-gradient(135deg, rgba(21, 33, 56, 0.96) 0%, rgba(12, 20, 38, 0.98) 100%);
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      padding: 24px 26px;
-      margin-bottom: 22px;
-      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.45);
+      border-radius: 18px;
+      padding: 28px 34px;
+      margin-bottom: 24px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
       position: relative;
       overflow: hidden;
     }
@@ -136,56 +147,59 @@
       top: 0;
       left: 0;
       bottom: 0;
-      width: 7px;
+      width: 9px;
     }
     .hero-top {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
       flex-wrap: wrap;
     }
     .hero-code-row {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
     }
     .swatch-pill {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      background: rgba(255,255,255,0.06);
+      gap: 9px;
+      background: rgba(255,255,255,0.07);
       border: 1px solid var(--border-strong);
-      padding: 4px 12px;
+      padding: 6px 14px;
       border-radius: 999px;
-      font-family: Consolas, monospace;
-      font-size: 12px;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 600;
       color: #e2e8f0;
     }
     .swatch-box {
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       border-radius: 4px;
       border: 1.5px solid #fff;
     }
     .hero-code {
-      font-family: Consolas, monospace;
-      font-size: 28px;
+      font-family: var(--font-mono);
+      font-size: 36px;
       font-weight: 800;
       color: #fff;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
     }
     .hero-title {
-      font-size: 20px;
-      font-weight: 700;
+      font-size: 25px;
+      font-weight: 800;
       color: #38bdf8;
-      margin-top: 4px;
+      margin-top: 6px;
+      letter-spacing: -0.3px;
     }
     .hero-sysgroup {
-      font-size: 13px;
+      font-size: 15.5px;
+      font-weight: 500;
       color: #cbd5e1;
-      margin-top: 6px;
+      margin-top: 8px;
       display: flex;
       flex-wrap: wrap;
       gap: 14px;
@@ -194,61 +208,65 @@
     /* KPI STATS */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px;
-      margin-top: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 24px;
     }
     .kpi-card {
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(10, 17, 32, 0.8);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 15px;
+      border-radius: 14px;
+      padding: 16px 20px;
     }
     .kpi-val {
-      font-family: Consolas, monospace;
-      font-size: 22px;
+      font-family: var(--font-mono);
+      font-size: 28px;
       font-weight: 800;
       color: #fff;
     }
     .kpi-lbl {
-      font-size: 11.5px;
+      font-size: 13.5px;
+      font-weight: 600;
       color: var(--text-muted);
-      margin-top: 2px;
+      margin-top: 3px;
     }
 
     /* SECTION CARDS */
     .section-card {
       background: var(--bg-panel);
       border: 1px solid var(--border);
-      border-radius: 15px;
-      padding: 22px 24px;
-      margin-bottom: 20px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      border-radius: 18px;
+      padding: 26px 30px;
+      margin-bottom: 24px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.35);
     }
     .sec-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
-      margin-bottom: 16px;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
     }
     .sec-title {
-      font-size: 16.5px;
+      font-size: 20.5px;
       font-weight: 800;
-      color: #f1f5f9;
+      color: #f8fafc;
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
+      letter-spacing: -0.2px;
     }
     .sec-badge {
-      font-size: 11.5px;
-      font-family: Consolas, monospace;
+      font-size: 13px;
+      font-family: var(--font-mono);
+      font-weight: 600;
       color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      padding: 2px 9px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 12px;
       border-radius: 999px;
     }
 
@@ -256,25 +274,23 @@
     .flow-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-      position: relative;
+      gap: 16px;
     }
     .flow-col {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 14px;
+      border-radius: 14px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      position: relative;
+      gap: 11px;
     }
     .flow-col-hdr {
-      font-size: 11.5px;
+      font-size: 13px;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
-      padding-bottom: 8px;
+      letter-spacing: 0.6px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -285,86 +301,88 @@
     .flow-col.c3 .flow-col-hdr { color: #f43f5e; }
     .flow-col.c4 .flow-col-hdr { color: #34d399; }
     .flow-node {
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(10, 17, 32, 0.88);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 11px;
+      border-radius: 10px;
+      padding: 12px 14px;
     }
     .flow-node-title {
-      font-size: 12.5px;
+      font-size: 14.5px;
       font-weight: 700;
-      color: #f8fafc;
-      font-family: Consolas, monospace;
+      color: #fff;
+      font-family: var(--font-mono);
     }
     .flow-node-sub {
-      font-size: 11px;
+      font-size: 13px;
       color: var(--text-muted);
-      margin-top: 2px;
+      margin-top: 3px;
     }
 
     /* NARRATIVE PROSE */
     .prose-list {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
     .prose-item {
       background: var(--bg-card);
-      border-left: 3.5px solid var(--accent);
-      border-radius: 0 10px 10px 0;
-      padding: 12px 16px;
-      font-size: 14px;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 12px 12px 0;
+      padding: 16px 20px;
+      font-size: 16.5px;
       color: #e2e8f0;
+      line-height: 1.75;
     }
     .prose-item.flow { border-left-color: #fb923c; }
     .prose-item.safety { border-left-color: #f43f5e; }
     .prose-item.comm { border-left-color: #10b981; }
-    .prose-item b, .prose-item strong { color: #fff; }
+    .prose-item b, .prose-item strong { color: #fff; font-weight: 700; }
     .prose-item code {
-      font-family: Consolas, monospace;
-      background: rgba(56, 189, 248, 0.14);
+      font-family: var(--font-mono);
+      background: rgba(56, 189, 248, 0.16);
       color: #7dd3fc;
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: 13px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 15px;
+      font-weight: 600;
     }
 
     /* TWO-COLUMN GRID */
     .two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 20px;
+      gap: 24px;
     }
 
     /* EQUIPMENT CARDS */
     .eq-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+      gap: 16px;
     }
     .eq-card {
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 15px 16px;
+      border-radius: 14px;
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
     .eq-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .eq-tag {
-      font-family: Consolas, monospace;
-      font-size: 16px;
+      font-family: var(--font-mono);
+      font-size: 20px;
       font-weight: 800;
       color: #fb923c;
     }
     .eq-name {
-      font-size: 13.5px;
+      font-size: 16.5px;
       font-weight: 700;
       color: #fff;
     }
@@ -372,13 +390,13 @@
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
+      gap: 6px;
+      font-size: 14px;
       color: #cbd5e1;
-      font-family: Consolas, monospace;
-      background: rgba(7, 11, 20, 0.55);
-      padding: 9px 11px;
-      border-radius: 8px;
+      font-family: var(--font-mono);
+      background: rgba(6, 10, 18, 0.65);
+      padding: 12px 14px;
+      border-radius: 10px;
       border: 1px solid var(--border);
     }
 
@@ -386,47 +404,50 @@
     .table-wrap {
       overflow-x: auto;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12.5px;
+      font-size: 15px;
     }
     th {
-      background: #162238;
+      background: #16233b;
       color: #94a3b8;
       font-weight: 700;
       text-align: left;
-      padding: 10px 12px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border-strong);
       white-space: nowrap;
+      font-size: 13.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
     td {
-      padding: 9px 12px;
-      border-bottom: 1px solid rgba(255,255,255,0.05);
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
       color: #e2e8f0;
     }
-    tr:hover td { background: rgba(255,255,255,0.03); }
-    .mono { font-family: Consolas, monospace; font-weight: 700; }
+    tr:hover td { background: rgba(255,255,255,0.04); }
+    .mono { font-family: var(--font-mono); font-weight: 700; }
 
     /* TAG CHIPS */
     .tag-cloud {
       display: flex;
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 9px;
     }
     .tag-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       background: var(--bg-card);
       border: 1px solid var(--border-strong);
-      color: #f1f5f9;
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-family: Consolas, monospace;
-      font-size: 12px;
+      color: #f8fafc;
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-family: var(--font-mono);
+      font-size: 14px;
       font-weight: 600;
       text-decoration: none;
       transition: all 0.14s;
@@ -434,29 +455,34 @@
     }
     .tag-pill:hover {
       border-color: var(--accent);
-      background: #223352;
+      background: #223556;
       transform: translateY(-1px);
     }
     .tag-pill .sub-note {
-      font-family: 'Segoe UI', sans-serif;
-      font-size: 11px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
       color: #94a3b8;
       font-weight: 500;
     }
-    .tag-pill.psv { border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
-    .tag-pill.sdv { border-color: rgba(249, 115, 22, 0.45); color: #fdba74; }
-    .tag-pill.pcv { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
-    .tag-pill.tp { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .tag-pill.psv { border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+    .tag-pill.sdv { border-color: rgba(249, 115, 22, 0.5); color: #fdba74; }
+    .tag-pill.pcv { border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; }
+    .tag-pill.tp { border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
 
-    @media (max-width: 960px) {
-      .flow-grid { grid-template-columns: 1fr; }
+    @media (max-width: 1100px) {
+      .flow-grid { grid-template-columns: 1fr 1fr; }
       .two-col { grid-template-columns: 1fr; }
-      .hero { padding: 18px 16px; }
-      .hero-code { font-size: 22px; }
-      .section-card { padding: 16px; }
+      .container { padding: 18px 16px 50px; }
+      .topbar { padding: 10px 16px; }
+    }
+    @media (max-width: 680px) {
+      .flow-grid { grid-template-columns: 1fr; }
+      .eq-grid { grid-template-columns: 1fr; }
+      .hero-code { font-size: 26px; }
+      .hero-title { font-size: 19px; }
     }
     @media print {
-      body { background: #fff; color: #000; }
+      body { background: #fff; color: #000; font-size: 13pt; }
       .topbar { display: none; }
       .hero, .section-card, .eq-card, .flow-col, .prose-item {
         background: #fff !important;
@@ -472,24 +498,24 @@
 
   <!-- TOP STICKY BAR -->
   <header class="topbar">
-    <a href="./index.html" class="brand" title="Quay về Bản vẽ P&ID">
+    <a href="./index.html" class="brand" title="Back to P&ID Markup Explorer">
       <div class="brand-icon">📘</div>
       <div>
         <div>SUBSYS INTRODUCTION</div>
-        <div style="font-size:11px;color:#94a3b8;font-weight:500;">Thuyết minh Công nghệ &amp; Thiết bị Giàn CPP</div>
+        <div style="font-size:12.5px;color:#94a3b8;font-weight:500;">CPP Offshore Process Engineering &amp; Equipment Dossier</div>
       </div>
     </a>
 
     <div class="subsys-select-wrap">
-      <select id="subsysSelect" title="Chọn Subsystem để xem thuyết minh chi tiết"></select>
+      <select id="subsysSelect" title="Select Subsystem to inspect full process engineering dossier"></select>
     </div>
 
     <div class="top-actions">
       <a id="openPidBtn" href="./index.html" class="btn primary">
-        🗺️ Mở Highlight trên Bản vẽ P&amp;ID
+        🗺️ Open Highlighted P&amp;ID Drawing
       </a>
       <button class="btn" onclick="window.print()">
-        🖨️ In / Xuất PDF Hồ sơ
+        🖨️ Print / Export PDF Dossier
       </button>
     </div>
   </header>
@@ -501,7 +527,7 @@
       <div class="hero-top">
         <div>
           <div class="hero-code-row">
-            <span id="heroCode" class="hero-code">Đang tải...</span>
+            <span id="heroCode" class="hero-code">Loading...</span>
             <span class="swatch-pill">
               <span id="heroSwatch" class="swatch-box"></span>
               <span id="heroRgbText">RGB</span>
@@ -519,27 +545,27 @@
       <div class="kpi-grid">
         <div class="kpi-card">
           <div id="kpiDwgs" class="kpi-val">0</div>
-          <div class="kpi-lbl">Bản vẽ P&amp;ID đi qua</div>
+          <div class="kpi-lbl">P&amp;ID Drawings Traversed</div>
         </div>
         <div class="kpi-card">
           <div id="kpiEq" class="kpi-val">0</div>
-          <div class="kpi-lbl">Thiết bị chính (Equipment)</div>
+          <div class="kpi-lbl">Major Process Equipment</div>
         </div>
         <div class="kpi-card">
           <div id="kpiLines" class="kpi-val">0</div>
-          <div class="kpi-lbl">Tuyến ống định danh (Lines)</div>
+          <div class="kpi-lbl">Tagged Piping Lines</div>
         </div>
         <div class="kpi-card">
           <div id="kpiAutoValves" class="kpi-val">0</div>
-          <div class="kpi-lbl">Van PSV / SDV / PCV / LCV</div>
+          <div class="kpi-lbl">PSV / SDV / BDV / PCV Valves</div>
         </div>
         <div class="kpi-card">
           <div id="kpiManualInst" class="kpi-val">0</div>
-          <div class="kpi-lbl">Van chặn &amp; Thiết bị đo</div>
+          <div class="kpi-lbl">Manual Valves / Instruments</div>
         </div>
         <div class="kpi-card">
           <div id="kpiTps" class="kpi-val">0</div>
-          <div class="kpi-lbl">Gói thử áp (Hydrotest TP)</div>
+          <div class="kpi-lbl">Hydrotest Packages (TP)</div>
         </div>
       </div>
     </section>
@@ -547,8 +573,8 @@
     <!-- PROCESS FLOW BLOCK DIAGRAM -->
     <section class="section-card">
       <div class="sec-header">
-        <h2 class="sec-title">🔄 Sơ đồ Khối Lưu trình Công nghệ (Process Flow Architecture)</h2>
-        <span class="sec-badge">Trích xuất trực tiếp từ cấu trúc đấu nối P&amp;ID</span>
+        <h2 class="sec-title">🔄 Process Flow Architecture &amp; Block Diagram</h2>
+        <span class="sec-badge">Extracted directly from P&amp;ID Topology &amp; Off-Page Tie-Ins</span>
       </div>
       <div id="flowGrid" class="flow-grid"></div>
     </section>
@@ -557,14 +583,14 @@
     <div class="two-col">
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">🎯 1. Mục đích &amp; Vai trò Công nghệ trên Giàn CPP</h2>
+          <h2 class="sec-title">🎯 1. Process Purpose &amp; System Role on CPP</h2>
         </div>
         <div id="purposeList" class="prose-list"></div>
       </section>
 
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">⚙️ 2. Nguyên lý Hoạt động &amp; Lưu trình Chi tiết</h2>
+          <h2 class="sec-title">⚙️ 2. Operating Philosophy &amp; Detailed Process Flow</h2>
         </div>
         <div id="flowStepsList" class="prose-list"></div>
       </section>
@@ -573,8 +599,8 @@
     <!-- 3. SAFETY, CONTROL & INTERLOCKS -->
     <section class="section-card">
       <div class="sec-header">
-        <h2 class="sec-title">🛡️ 3. Điều khiển, Liên động An toàn (ESD/PSD) &amp; Bảo vệ Quá áp</h2>
-        <span class="sec-badge">Triết lý vận hành &amp; bảo vệ giàn khai thác khí</span>
+        <h2 class="sec-title">🛡️ 3. Process Control, ESD/PSD Interlocks &amp; Overpressure Protection</h2>
+        <span class="sec-badge">ICSS / SIS &amp; API RP 520/521 Safety Philosophy</span>
       </div>
       <div id="safetyList" class="prose-list"></div>
     </section>
@@ -582,8 +608,8 @@
     <!-- 4. MAJOR EQUIPMENT -->
     <section class="section-card">
       <div class="sec-header">
-        <h2 class="sec-title">🏭 4. Thiết bị Công nghệ Chính đi qua Subsystem (Major Equipment)</h2>
-        <span id="eqBadgeCount" class="sec-badge">0 thiết bị</span>
+        <h2 class="sec-title">🏭 4. Major Process Equipment &amp; Design/Operating Parameters</h2>
+        <span id="eqBadgeCount" class="sec-badge">0 equipment tags</span>
       </div>
       <div id="eqContainer" class="eq-grid"></div>
     </section>
@@ -592,26 +618,26 @@
     <div class="two-col">
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">🎛️ 5. Hệ thống Van An toàn, Đóng ngắt &amp; Điều khiển</h2>
+          <h2 class="sec-title">🎛️ 5. Safety Relief, Shutdown (ESD/BDV) &amp; Control Valves</h2>
           <span id="valveBadgeCount" class="sec-badge"></span>
         </div>
-        <div id="valvesContainer" style="display:flex;flex-direction:column;gap:14px;"></div>
+        <div id="valvesContainer" style="display:flex;flex-direction:column;gap:18px;"></div>
       </section>
 
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">📟 6. Thiết bị Đo lường, Cảnh báo &amp; Liên động (Instrumentation)</h2>
+          <h2 class="sec-title">📟 6. Process Instrumentation, Transmitters &amp; SIS Trips</h2>
           <span id="instBadgeCount" class="sec-badge"></span>
         </div>
-        <div id="instContainer" style="display:flex;flex-direction:column;gap:14px;"></div>
+        <div id="instContainer" style="display:flex;flex-direction:column;gap:18px;"></div>
       </section>
     </div>
 
     <!-- 7. PIPING LINE LIST -->
     <section class="section-card">
       <div class="sec-header">
-        <h2 class="sec-title">📏 7. Danh mục Tuyến Ống Công Nghệ thuộc Subsystem (Piping Line List)</h2>
-        <span id="linesBadgeCount" class="sec-badge">0 tuyến ống</span>
+        <h2 class="sec-title">📏 7. Subsystem Piping Line List &amp; Material Specifications</h2>
+        <span id="linesBadgeCount" class="sec-badge">0 lines</span>
       </div>
       <div id="linesContainer"></div>
     </section>
@@ -620,7 +646,7 @@
     <div class="two-col">
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">🗺️ 8. Các Bản vẽ P&amp;ID có Subsystem đi qua</h2>
+          <h2 class="sec-title">🗺️ 8. P&amp;ID Drawings Traversed by Subsystem</h2>
           <span id="dwgsBadgeCount" class="sec-badge"></span>
         </div>
         <div id="dwgsContainer"></div>
@@ -628,7 +654,7 @@
 
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">🔗 9. Điểm Đấu nối Đầu vào / Đầu ra (Off-Page Connectors)</h2>
+          <h2 class="sec-title">🔗 9. Upstream &amp; Downstream Off-Page Tie-In Connections</h2>
           <span id="tiesBadgeCount" class="sec-badge"></span>
         </div>
         <div id="tiesContainer"></div>
@@ -639,7 +665,7 @@
     <div class="two-col">
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">🧪 10. Danh sách Gói Thử Áp (Hydrotest Packages) thuộc Subsystem</h2>
+          <h2 class="sec-title">🧪 10. Associated Hydrotest Packages (Test Pack List)</h2>
           <span id="tpsBadgeCount" class="sec-badge"></span>
         </div>
         <div id="tpsContainer" class="tag-cloud"></div>
@@ -647,7 +673,7 @@
 
       <section class="section-card">
         <div class="sec-header">
-          <h2 class="sec-title">✅ 11. Checklist Tiền Chạy Thử &amp; Vận Hành (Pre-Commissioning &amp; Ops)</h2>
+          <h2 class="sec-title">✅ 11. Pre-Commissioning, Commissioning &amp; Operations Checklist</h2>
         </div>
         <div id="commList" class="prose-list"></div>
       </section>
@@ -736,13 +762,12 @@
       el('kpiManualInst').textContent = `${d.valves.manual_check.length} / ${nInst}`;
       el('kpiTps').textContent = d.tps.length;
 
-      // Flow diagram
       const fd = d.flow_diagram;
       const cols = [
-        { cls: 'c1', title: '1. Nguồn cấp đầu vào (Upstream)', items: fd.upstream },
-        { cls: 'c2', title: '2. Thiết bị & Tuyến ống chính', items: fd.core },
-        { cls: 'c3', title: '3. Điều khiển & Bảo vệ (PSV/SDV/PCV)', items: fd.control_safety },
-        { cls: 'c4', title: '4. Hộ tiêu thụ & Xả (Downstream)', items: fd.downstream },
+        { cls: 'c1', title: '1. Upstream Feed & Tie-Ins', items: fd.upstream },
+        { cls: 'c2', title: '2. Core Equipment & Piping', items: fd.core },
+        { cls: 'c3', title: '3. Control & Safety (PSV/SDV/PCV)', items: fd.control_safety },
+        { cls: 'c4', title: '4. Downstream Consumers & Drains', items: fd.downstream },
       ];
       el('flowGrid').innerHTML = cols.map(c => `
         <div class="flow-col ${c.cls}">
@@ -756,7 +781,6 @@
         </div>
       `).join('');
 
-      // Narrative sections
       el('purposeList').innerHTML = d.purpose_paragraphs
         .map(p => `<div class="prose-item">${formatMd(p)}</div>`).join('');
       el('flowStepsList').innerHTML = d.flow_steps
@@ -764,100 +788,96 @@
       el('safetyList').innerHTML = d.safety_points
         .map(p => `<div class="prose-item safety">${formatMd(p)}</div>`).join('');
       el('commList').innerHTML = d.comm_checklist
-        .map((p, i) => `<div class="prose-item comm"><strong>Bước ${i + 1}:</strong> ${formatMd(p)}</div>`).join('');
+        .map((p, i) => `<div class="prose-item comm"><strong>Step ${i + 1}:</strong> ${formatMd(p)}</div>`).join('');
 
-      // Equipment cards
-      el('eqBadgeCount').textContent = `${d.equipment.length} thiết bị`;
+      el('eqBadgeCount').textContent = `${d.equipment.length} equipment tags`;
       if (d.equipment.length > 0) {
         el('eqContainer').innerHTML = d.equipment.map(e => `
           <div class="eq-card">
             <div class="eq-top">
               <span class="eq-tag">${e.tag}</span>
-              <a class="btn" style="height:28px;padding:0 10px;font-size:11.5px;"
+              <a class="btn" style="height:34px;padding:0 13px;font-size:13px;"
                  href="${pidLink(d.code, { dwg: e.dwg, eq: e.tag })}">
-                🎯 Xem trên P&amp;ID (${e.dwg})
+                🎯 Locate on P&amp;ID (${e.dwg})
               </a>
             </div>
-            <div class="eq-name">${e.name || 'Thiết bị công nghệ'}</div>
+            <div class="eq-name">${e.name || 'Process Equipment'}</div>
             ${e.specs && e.specs.length ? `
               <ul class="eq-specs">
                 ${e.specs.map(s => `<li>• ${s}</li>`).join('')}
               </ul>
-            ` : `<div style="font-size:12px;color:#94a3b8;">Bản vẽ: ${e.dwg}</div>`}
+            ` : `<div style="font-size:13.5px;color:#94a3b8;">Drawing: ${e.dwg}</div>`}
           </div>
         `).join('');
       } else {
         el('eqContainer').innerHTML = `
           <div class="prose-item" style="grid-column: 1 / -1;">
-            Subsystem <strong>${d.code}</strong> là tuyến ống công nghệ / phân phối liên kết giữa các cụm thiết bị trên ${d.drawings.length} bản vẽ P&amp;ID (xem chi tiết các tuyến ống, van điều khiển và điểm đấu nối thiết bị bên dưới).
+            Subsystem <strong>${d.code}</strong> functions as an interconnecting process/utility distribution piping circuit across ${d.drawings.length} P&amp;ID drawings (refer to the tagged line list, automated valves, and off-page tie-ins below).
           </div>
         `;
       }
 
-      // Valves
-      el('valveBadgeCount').textContent = `${nAutoValves} van tự động/an toàn • ${d.valves.manual_check.length} van tay/1 chiều`;
+      el('valveBadgeCount').textContent = `${nAutoValves} automated/relief • ${d.valves.manual_check.length} manual/check`;
       const vGroups = [
-        { title: 'Van An toàn & Xả áp (PSV / TSV / PSE)', cls: 'psv', list: d.valves.safety_relief },
-        { title: 'Van Đóng ngắt Khẩn cấp & Xả khí (SDV / BDV / ESDV / XV)', cls: 'sdv', list: d.valves.shutdown_blowdown },
-        { title: 'Van Điều khiển & Tự động Điều áp (PCV / LCV / FCV / TCV / MOV)', cls: 'pcv', list: d.valves.control_regulating },
-        { title: 'Van Chặn Cô lập, Van Cầu & Van Một chiều (VB / VC / VGL / VCH)', cls: '', list: d.valves.manual_check },
+        { title: 'Pressure Safety & Relief Valves (PSV / TSV / PSE)', cls: 'psv', list: d.valves.safety_relief },
+        { title: 'Emergency Shutdown & Blowdown Valves (SDV / BDV / ESDV / XV)', cls: 'sdv', list: d.valves.shutdown_blowdown },
+        { title: 'Process Control & Regulating Valves (PCV / LCV / FCV / TCV / MOV)', cls: 'pcv', list: d.valves.control_regulating },
+        { title: 'Manual Block, Globe & Non-Return Check Valves (VB / VC / VGL / VCH)', cls: '', list: d.valves.manual_check },
       ];
       el('valvesContainer').innerHTML = vGroups.map(g => `
         <div>
-          <div style="font-size:12.5px;font-weight:700;color:#cbd5e1;margin-bottom:7px;">
+          <div style="font-size:14.5px;font-weight:700;color:#cbd5e1;margin-bottom:9px;">
             ${g.title} (${g.list.length})
           </div>
           ${g.list.length ? `
             <div class="tag-cloud">
               ${g.list.map(v => `
-                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { dwg: v.dwg, eq: v.tag })}" title="Bản vẽ ${v.dwg}">
+                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { dwg: v.dwg, eq: v.tag })}" title="Locate on Drawing ${v.dwg}">
                   <span>${v.tag}</span>
                   ${v.note ? `<span class="sub-note">[${v.note}]</span>` : ''}
                 </a>
               `).join('')}
             </div>
-          ` : `<div style="font-size:12px;color:#64748b;">Không có trên nhánh này</div>`}
+          ` : `<div style="font-size:13.5px;color:#64748b;">None in this subsystem circuit</div>`}
         </div>
       `).join('');
 
-      // Instruments
-      el('instBadgeCount').textContent = `${nInst} thiết bị đo & cảnh báo`;
+      el('instBadgeCount').textContent = `${nInst} instruments & trip initiators`;
       const iGroups = [
-        { title: 'Bộ Truyền tín hiệu & Điều khiển (PIT / LIT / FIT / TIT / PIC / LIC /PY)', cls: 'pcv', list: d.instruments.transmitters_controllers },
-        { title: 'Cảnh báo & Liên động Trip (PALL / PAHH / LALL / LAHH / PAH / PAL)', cls: 'psv', list: d.instruments.alarms_trips },
-        { title: 'Đồng hồ & Kính ngắm tại chỗ (PG / LG / TG / PI / LI / PDI)', cls: '', list: d.instruments.local_gauges },
+        { title: 'Process Transmitters & Controllers (PIT / LIT / FIT / TIT / PIC / LIC / PY)', cls: 'pcv', list: d.instruments.transmitters_controllers },
+        { title: 'Process Alarms & SIS Shutdown Trips (PALL / PAHH / LALL / LAHH / PAH / PAL)', cls: 'psv', list: d.instruments.alarms_trips },
+        { title: 'Local Pressure, Temperature & Level Gauges (PG / LG / TG / PI / LI / PDI)', cls: '', list: d.instruments.local_gauges },
       ];
       el('instContainer').innerHTML = iGroups.map(g => `
         <div>
-          <div style="font-size:12.5px;font-weight:700;color:#cbd5e1;margin-bottom:7px;">
+          <div style="font-size:14.5px;font-weight:700;color:#cbd5e1;margin-bottom:9px;">
             ${g.title} (${g.list.length})
           </div>
           ${g.list.length ? `
             <div class="tag-cloud">
               ${g.list.map(it => `
-                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { dwg: it.dwg, eq: it.tag })}" title="Bản vẽ ${it.dwg}">
+                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { dwg: it.dwg, eq: it.tag })}" title="Locate on Drawing ${it.dwg}">
                   <span>${it.tag}</span>
                   ${it.note ? `<span class="sub-note">[${it.note}]</span>` : ''}
                 </a>
               `).join('')}
             </div>
-          ` : `<div style="font-size:12px;color:#64748b;">Không có trên nhánh này</div>`}
+          ` : `<div style="font-size:13.5px;color:#64748b;">None in this subsystem circuit</div>`}
         </div>
       `).join('');
 
-      // Lines table
-      el('linesBadgeCount').textContent = `${d.lines.length} tuyến ống`;
+      el('linesBadgeCount').textContent = `${d.lines.length} tagged lines`;
       if (d.lines.length) {
         el('linesContainer').innerHTML = `
-          <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+          <div class="table-wrap" style="max-height:440px;overflow-y:auto;">
             <table>
               <thead>
                 <tr>
-                  <th>Số hiệu Tuyến ống (Line Number)</th>
-                  <th>Kích cỡ</th>
-                  <th>Môi chất (Fluid Service)</th>
+                  <th>Piping Line Number</th>
+                  <th>Nominal Size</th>
+                  <th>Fluid Service Code &amp; Description</th>
                   <th>Piping Class</th>
-                  <th>Bản vẽ P&amp;ID</th>
+                  <th>P&amp;ID Drawing Number</th>
                 </tr>
               </thead>
               <tbody>
@@ -875,20 +895,19 @@
           </div>
         `;
       } else {
-        el('linesContainer').innerHTML = `<div style="font-size:13px;color:#94a3b8;">Các nhánh ống kết nối trực tiếp vào cụm thiết bị/package trên bản vẽ.</div>`;
+        el('linesContainer').innerHTML = `<div style="font-size:14.5px;color:#94a3b8;">Piping connects directly within the vendor package / equipment trim envelope on the P&amp;ID.</div>`;
       }
 
-      // Drawings table
-      el('dwgsBadgeCount').textContent = `${d.drawings.length} bản vẽ`;
+      el('dwgsBadgeCount').textContent = `${d.drawings.length} drawings`;
       el('dwgsContainer').innerHTML = `
-        <div class="table-wrap" style="max-height:340px;overflow-y:auto;">
+        <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
           <table>
             <thead>
               <tr>
-                <th>Số Bản vẽ PQPOC</th>
-                <th>Tên Bản vẽ</th>
-                <th>Trang (Sub / Hydro)</th>
-                <th>Ô lưới</th>
+                <th>PQPOC Drawing Number</th>
+                <th>Drawing Title</th>
+                <th>PDF Page (Sub / Hydro)</th>
+                <th>Grid Zones</th>
               </tr>
             </thead>
             <tbody>
@@ -905,24 +924,23 @@
         </div>
       `;
 
-      // Tie-ins table
-      el('tiesBadgeCount').textContent = `${d.tie_ins.length} điểm đấu nối`;
+      el('tiesBadgeCount').textContent = `${d.tie_ins.length} off-page connections`;
       if (d.tie_ins.length) {
         el('tiesContainer').innerHTML = `
-          <div class="table-wrap" style="max-height:340px;overflow-y:auto;">
+          <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
             <table>
               <thead>
                 <tr>
-                  <th>Hướng</th>
-                  <th>Mô tả điểm đấu nối (FROM / TO)</th>
-                  <th>Bản vẽ kết nối</th>
+                  <th>Direction</th>
+                  <th>Off-Page Connector Service Description (FROM / TO)</th>
+                  <th>Connected Drawing</th>
                 </tr>
               </thead>
               <tbody>
                 ${d.tie_ins.map(t => `
                   <tr>
                     <td>
-                      <span class="tag-pill ${t.dir === 'FROM' ? 'pcv' : t.dir === 'TO' ? 'tp' : ''}" style="padding:2px 7px;font-size:10.5px;">
+                      <span class="tag-pill ${t.dir === 'FROM' ? 'pcv' : t.dir === 'TO' ? 'tp' : ''}" style="padding:3px 9px;font-size:12px;">
                         ${t.dir}
                       </span>
                     </td>
@@ -935,19 +953,18 @@
           </div>
         `;
       } else {
-        el('tiesContainer').innerHTML = `<div style="font-size:13px;color:#94a3b8;">Hoạt động khép kín trong phạm vi bản vẽ của Subsystem.</div>`;
+        el('tiesContainer').innerHTML = `<div style="font-size:14.5px;color:#94a3b8;">Self-contained within the primary P&amp;ID sheet boundaries.</div>`;
       }
 
-      // Hydrotest packages
-      el('tpsBadgeCount').textContent = `${d.tps.length} gói thử áp`;
+      el('tpsBadgeCount').textContent = `${d.tps.length} test packages`;
       if (d.tps.length) {
         el('tpsContainer').innerHTML = d.tps.map(tp => `
-          <a class="tag-pill tp" href="${pidLink(d.code, { tp, mode: 'both' })}" title="Mở highlight gói thử áp ${tp}">
+          <a class="tag-pill tp" href="${pidLink(d.code, { tp, mode: 'both' })}" title="Open highlighted Hydrotest Package ${tp} on P&ID">
             🧪 ${tp}
           </a>
         `).join('');
       } else {
-        el('tpsContainer').innerHTML = `<div style="font-size:13px;color:#94a3b8;">Subsystem thuộc phạm vi Package trọn bộ của nhà cung cấp (Vendor Skid / UCP).</div>`;
+        el('tpsContainer').innerHTML = `<div style="font-size:14.5px;color:#94a3b8;">Part of Vendor Package / Unit Control Panel (UCP) scope.</div>`;
       }
     }
 
