@@ -628,9 +628,10 @@
       mix-blend-mode: multiply;
     }
     .spade-poly {
-      fill-opacity: 0.72;
-      stroke-width: 1.5;
-      mix-blend-mode: multiply;
+      fill-opacity: 0.86;
+      stroke-width: 1.6;
+      stroke-linejoin: round;
+      stroke-linecap: round;
     }
     @keyframes locatorPulse {
       0%, 100% { stroke-opacity: 0.95; stroke-width: 3px; }
@@ -1788,7 +1789,7 @@
 
       if ((g.t === 'poly' || g.t === 'gon') && g.pts && g.pts.length >= 2) {
         const ptsStr = g.pts.map(p => `${(p[0] * SVG_W).toFixed(1)},${(p[1] * SVG_H).toFixed(1)}`).join(' ');
-        if (g.t === 'gon') {
+        if (g.t === 'gon' || className === 'spade-poly') {
           parent.appendChild(createSvgEl('polygon', {
             points: ptsStr,
             class: className,
@@ -1927,7 +1928,7 @@
         }
       }
 
-      // 2) HYDROTEST PACKAGE MARKUP LAYER
+      // 2) HYDROTEST PACKAGE MARKUP LAYER (draw all pipes first, then all boundary flags on top!)
       if (state.mode !== 'subsys' && hpData && spec.tps.length) {
         for (const tpCode of spec.tps) {
           const tdata = hpData.tps?.[tpCode];
@@ -1935,9 +1936,12 @@
           for (const g of (tdata.polys || [])) {
             appendGeomNode(svg, g, 'pipe-line', 4.8);
           }
+        }
+        for (const tpCode of spec.tps) {
+          const tdata = hpData.tps?.[tpCode];
+          if (!tdata) continue;
           for (const lm of (tdata.limits || [])) {
-            const isArea = lm.t === 'gon';
-            appendGeomNode(svg, lm, isArea ? 'spade-poly' : 'pipe-line', isArea ? 1.6 : 2.5);
+            appendGeomNode(svg, lm, 'spade-poly', 1.6);
           }
         }
       }

@@ -3,6 +3,7 @@ import re
 import json
 import math
 import time
+import heapq
 from collections import defaultdict, Counter
 import fitz
 
@@ -17,6 +18,8 @@ SUBSYS_CODE_RE = re.compile(r'^(CPPT|CPB1|CPB2|CPFT|CPP)-\d{2}-\d{2}$', re.I)
 TP_CODE_RE = re.compile(r'^TP-(?:CPPT|CPB1|CPB2|CPFT|CPP)-?\d{2}-\d{2}-[A-Z0-9-]+$', re.I)
 SUBSYS_FROM_TP_RE = re.compile(r'^TP-(CPPT|CPB1|CPB2|CPFT|CPP)-?(\d{2}-\d{2})\b', re.I)
 RGB_STAMP_RE = re.compile(r'\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)')
+NUM_FLOAT_RE = re.compile(r'[-+]?(?:\d+\.?\d*|\.\d+)')
+TOKEN_RE = re.compile(r'[-+]?(?:\d+\.?\d*|\.\d+)|[A-Za-z*]+')
 
 
 def pt_seg_dist(px, py, x1, y1, x2, y2):
@@ -56,7 +59,7 @@ def bbox_dist(r1, r2):
     return math.hypot(dx, dy)
 
 
-def poly_dist(p1, p2, cutoff=30.0):
+def poly_dist(p1, p2, cutoff=35.0):
     if bbox_dist(p1["rect"], p2["rect"]) > cutoff:
         return 9999.0
     best = 9999.0
@@ -87,10 +90,8 @@ def rgb_to_hex(rgb):
 
 
 def compute_grid_zone(cx, cy, w, h):
-    """Compute P&ID grid zone (e.g. C4, E3) using normalized coordinates on standard 12-col x 8-row border."""
     nx = cx / max(1.0, w)
     ny = cy / max(1.0, h)
-    # Standard A1 sheet (2384 x 1684): cols 1..12 from x=63..2300 (~186.5pt each), rows A..H from y=60..1620 (~195pt each)
     col = int((nx - 0.026) / 0.0782) + 1
     col = max(1, min(12, col))
     row_idx = int((ny - 0.030) / 0.118)
@@ -100,7 +101,6 @@ def compute_grid_zone(cx, cy, w, h):
 
 
 def extract_page_header(page):
-    """Extract PQPOC DRAWING NUMBER and Drawing Title in display coordinates."""
     rot_mat = page.rotation_matrix
     d = page.get_text("dict")
     pqpoc_box = None
@@ -136,7 +136,6 @@ def extract_page_header(page):
     elif all_dwg_spans:
         dwg = all_dwg_spans[-1][0]
 
-    # Try extracting concise drawing title right below "PIPING AND INSTRUMENTATION DIAGRAM"
     title = ""
     if title_box:
         candidates = []
@@ -156,9 +155,164 @@ def extract_page_header(page):
     return dwg, title
 
 
+def extract_true_ap_geometry(doc, page, a):
+    """
+    Decode PDF Appearance Stream (/AP /N and nested /Fm0) per ISO 32000-1 Section 12.5.5.
+    Returns (subpaths, rect_subpaths, stream_dashes, stream_width) in upright page.rect display coordinates!
+    """
+    try:
+        xo = doc.xref_object(a.xref)
+    except Exception:
+        return None, None, None, None
+
+    m_rect = re.search(r'/Rect\s*\[\s*([^\]]+)\]', xo)
+    m_ap = re.search(r'/AP\s*<<[^>]*?/N\s+(\d+)\s+0\s+R', xo, re.S)
+    if not m_ap:
+        m_ap = re.search(r'/N\s+(\d+)\s+0\s+R', xo)
+    if not m_rect or not m_ap:
+        return None, None, None, None
+
+    r_vals = [float(x) for x in NUM_FLOAT_RE.findall(m_rect.group(1))]
+    if len(r_vals) < 4:
+        return None, None, None, None
+    rx0, ry0, rx1, ry1 = min(r_vals[0], r_vals[2]), min(r_vals[1], r_vals[3]), max(r_vals[0], r_vals[2]), max(r_vals[1], r_vals[3])
+
+    ap_xref = int(m_ap.group(1))
+    ap_obj = doc.xref_object(ap_xref)
+
+    m_bbox = re.search(r'/BBox\s*\[\s*([^\]]+)\]', ap_obj)
+    if not m_bbox:
+        return None, None, None, None
+    b_vals = [float(x) for x in NUM_FLOAT_RE.findall(m_bbox.group(1))]
+    if len(b_vals) < 4:
+        return None, None, None, None
+    bx0, by0, bx1, by1 = b_vals[0], b_vals[1], b_vals[2], b_vals[3]
+
+    m_mat = re.search(r'/Matrix\s*\[\s*([^\]]+)\]', ap_obj)
+    if m_mat:
+        mat = [float(x) for x in NUM_FLOAT_RE.findall(m_mat.group(1))]
+    else:
+        mat = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    ma, mb, mc, md, me, mf = mat[0], mat[1], mat[2], mat[3], mat[4], mat[5]
+
+    def apply_mat(px, py):
+        return (ma * px + mc * py + me, mb * px + md * py + mf)
+
+    c_pts = [apply_mat(bx0, by0), apply_mat(bx1, by0), apply_mat(bx1, by1), apply_mat(bx0, by1)]
+    tx0 = min(p[0] for p in c_pts)
+    ty0 = min(p[1] for p in c_pts)
+    tx1 = max(p[0] for p in c_pts)
+    ty1 = max(p[1] for p in c_pts)
+    tw = tx1 - tx0
+    th = ty1 - ty0
+    rw = rx1 - rx0
+    rh = ry1 - ry0
+
+    stream_txt = doc.xref_stream(ap_xref).decode('latin1', errors='replace')
+    m_fm = re.search(r'/Fm0\s+(\d+)\s+0\s+R', ap_obj)
+    if m_fm and ('/Fm0 Do' in stream_txt or (' m' not in stream_txt and ' re' not in stream_txt)):
+        fm_xref = int(m_fm.group(1))
+        stream_txt = doc.xref_stream(fm_xref).decode('latin1', errors='replace')
+
+    # Check if dash array or stroke width is specified inside stream_txt (e.g. "[4 3 2 3 ]0 d" or "6 w")
+    stream_dashes = None
+    m_dash = re.search(r'\[\s*([\d.\s]+)\]\s*[\d.]+\s+d\b', stream_txt)
+    if m_dash:
+        d_nums = [round(float(x), 1) for x in NUM_FLOAT_RE.findall(m_dash.group(1))]
+        if d_nums:
+            stream_dashes = tuple(d_nums)
+
+    stream_width = None
+    m_w = re.search(r'(?:^|\s)([\d.]+)\s+w\b', stream_txt)
+    if m_w:
+        stream_width = float(m_w.group(1))
+
+    mb_rect = page.mediabox
+    rot_mat = page.rotation_matrix
+
+    def to_disp(px, py):
+        mx, my = apply_mat(px, py)
+        pdf_x = rx0 + ((mx - tx0) / tw * rw if tw > 1e-6 else 0.0)
+        pdf_y = ry0 + ((my - ty0) / th * rh if th > 1e-6 else 0.0)
+        unrot_x = pdf_x - mb_rect.x0
+        unrot_y = mb_rect.y1 - pdf_y
+        pt = fitz.Point(unrot_x, unrot_y) * rot_mat
+        return (round(pt.x, 2), round(pt.y, 2))
+
+    tokens = TOKEN_RE.findall(stream_txt)
+    line_subpaths = []
+    rect_subpaths = []
+    cur_sub = []
+    num_stack = []
+
+    for tok in tokens:
+        if tok[0].isdigit() or (tok[0] in '+-.' and len(tok) > 1):
+            try:
+                num_stack.append(float(tok))
+                continue
+            except ValueError:
+                pass
+        if tok == 'm' and len(num_stack) >= 2:
+            py = num_stack.pop()
+            px = num_stack.pop()
+            if cur_sub:
+                line_subpaths.append(cur_sub)
+            cur_sub = [to_disp(px, py)]
+            num_stack.clear()
+        elif tok == 'l' and len(num_stack) >= 2:
+            py = num_stack.pop()
+            px = num_stack.pop()
+            cur_sub.append(to_disp(px, py))
+            num_stack.clear()
+        elif tok == 'c' and len(num_stack) >= 6:
+            py = num_stack[-1]
+            px = num_stack[-2]
+            cur_sub.append(to_disp(px, py))
+            num_stack.clear()
+        elif tok in ('v', 'y') and len(num_stack) >= 4:
+            py = num_stack[-1]
+            px = num_stack[-2]
+            cur_sub.append(to_disp(px, py))
+            num_stack.clear()
+        elif tok == 'h':
+            if len(cur_sub) >= 3 and cur_sub[0] != cur_sub[-1]:
+                cur_sub.append(cur_sub[0])
+            num_stack.clear()
+        elif tok == 're' and len(num_stack) >= 4:
+            rh_v = num_stack.pop()
+            rw_v = num_stack.pop()
+            ry_v = num_stack.pop()
+            rx_v = num_stack.pop()
+            if cur_sub:
+                line_subpaths.append(cur_sub)
+                cur_sub = []
+            p0 = to_disp(rx_v, ry_v)
+            p1 = to_disp(rx_v + rw_v, ry_v)
+            p2 = to_disp(rx_v + rw_v, ry_v + rh_v)
+            p3 = to_disp(rx_v, ry_v + rh_v)
+            rect_subpaths.append([p0, p1, p2, p3, p0])
+            num_stack.clear()
+        elif tok in ('S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n', 'W', 'W*'):
+            if cur_sub:
+                line_subpaths.append(cur_sub)
+                cur_sub = []
+            num_stack.clear()
+        else:
+            num_stack.clear()
+
+    if cur_sub:
+        line_subpaths.append(cur_sub)
+
+    valid_lines = [sp for sp in line_subpaths if len(sp) >= 2]
+    return valid_lines, rect_subpaths, stream_dashes, stream_width
+
+
 def parse_page_annotations(page):
-    """Parse all annotations on a page in upright display coordinates (page.rect)."""
+    """Parse all annotations on a page in 100% true upright display coordinates (page.rect) via ISO 32000-1 /AP streams."""
+    doc = page.parent
+    rot_mat = page.rotation_matrix
     items = []
+
     for idx, a in enumerate(page.annots() or []):
         atype = a.type[1]
         info = a.info or {}
@@ -170,35 +324,89 @@ def parse_page_annotations(page):
         bwidth = float(border.get("width", -1))
         dashes = tuple(round(float(x), 1) for x in (border.get("dashes") or ()))
 
-        r = (float(a.rect.x0), float(a.rect.y0), float(a.rect.x1), float(a.rect.y1))
-        raw_verts = a.vertices or []
+        # Upright display rectangle
+        r_disp = a.rect * rot_mat
+        r_disp.normalize()
+        r = (float(r_disp.x0), float(r_disp.y0), float(r_disp.x1), float(r_disp.y1))
+
+        line_subs, rect_subs, st_dashes, st_width = extract_true_ap_geometry(doc, page, a)
+        if st_dashes and not dashes:
+            dashes = st_dashes
+        if st_width is not None and bwidth <= 0:
+            bwidth = st_width
+
         pts = []
-        if raw_verts:
-            first = raw_verts[0]
-            if isinstance(first, (tuple, list)) and first and isinstance(first[0], (tuple, list)):
-                # Ink annotation: list of strokes, each stroke is a list of (x, y)
-                for stroke in raw_verts:
-                    for v in stroke:
-                        pts.append((float(v[0]), float(v[1])))
-            elif isinstance(first, (tuple, list)):
-                pts = [(float(v[0]), float(v[1])) for v in raw_verts]
-            elif isinstance(first, (int, float)):
-                pts = [(float(raw_verts[k]), float(raw_verts[k + 1])) for k in range(0, len(raw_verts) - 1, 2)]
+        subpaths = []
+        callout_box = None
+        callout_leader = None
+
+        if atype == "FreeText" and subj == "Callout":
+            if line_subs:
+                callout_leader = line_subs[0]
+                pts = list(callout_leader)
+            if rect_subs:
+                rp = rect_subs[0]
+                callout_box = (
+                    min(p[0] for p in rp),
+                    min(p[1] for p in rp),
+                    max(p[0] for p in rp),
+                    max(p[1] for p in rp),
+                )
+        elif atype != "FreeText":
+            all_subs = (line_subs or []) + (rect_subs or [])
+            if all_subs:
+                subpaths = all_subs
+                pts = [pt for sp in all_subs for pt in sp]
+                # Refine r from true /AP points for vector shapes
+                r = (
+                    min(p[0] for p in pts),
+                    min(p[1] for p in pts),
+                    max(p[0] for p in pts),
+                    max(p[1] for p in pts),
+                )
+
+        if not pts:
+            raw_verts = a.vertices or []
+            if raw_verts:
+                first = raw_verts[0]
+                if isinstance(first, (tuple, list)) and first and isinstance(first[0], (tuple, list)):
+                    for stroke in raw_verts:
+                        sp = []
+                        for v in stroke:
+                            pt = fitz.Point(float(v[0]), float(v[1])) * rot_mat
+                            sp.append((round(pt.x, 2), round(pt.y, 2)))
+                        if len(sp) >= 2:
+                            subpaths.append(sp)
+                            pts.extend(sp)
+                elif isinstance(first, (tuple, list)):
+                    pts = []
+                    for v in raw_verts:
+                        pt = fitz.Point(float(v[0]), float(v[1])) * rot_mat
+                        pts.append((round(pt.x, 2), round(pt.y, 2)))
+                    if len(pts) >= 2:
+                        subpaths = [pts]
+                elif isinstance(first, (int, float)):
+                    pts = []
+                    for k in range(0, len(raw_verts) - 1, 2):
+                        pt = fitz.Point(float(raw_verts[k]), float(raw_verts[k + 1])) * rot_mat
+                        pts.append((round(pt.x, 2), round(pt.y, 2)))
+                    if len(pts) >= 2:
+                        subpaths = [pts]
 
         segs = []
-        if atype in ("PolyLine", "Line") and len(pts) >= 2:
-            for k in range(len(pts) - 1):
-                segs.append((pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]))
-        elif atype == "Polygon" and len(pts) >= 3:
-            for k in range(len(pts)):
-                p1, p2 = pts[k], pts[(k + 1) % len(pts)]
-                segs.append((p1[0], p1[1], p2[0], p2[1]))
+        if subpaths:
+            for sp in subpaths:
+                for k in range(len(sp) - 1):
+                    segs.append((sp[k][0], sp[k][1], sp[k + 1][0], sp[k + 1][1]))
+                if atype == "Polygon" and len(sp) >= 3 and sp[0] != sp[-1]:
+                    segs.append((sp[-1][0], sp[-1][1], sp[0][0], sp[0][1]))
         if not segs:
+            bx = callout_box or r
             segs = [
-                (r[0], r[1], r[2], r[1]),
-                (r[2], r[1], r[2], r[3]),
-                (r[2], r[3], r[0], r[3]),
-                (r[0], r[3], r[0], r[1]),
+                (bx[0], bx[1], bx[2], bx[1]),
+                (bx[2], bx[1], bx[2], bx[3]),
+                (bx[2], bx[3], bx[0], bx[3]),
+                (bx[0], bx[3], bx[0], bx[1]),
             ]
 
         items.append({
@@ -211,6 +419,9 @@ def parse_page_annotations(page):
             "width": bwidth,
             "dashes": dashes,
             "rect": r,
+            "callout_box": callout_box,
+            "callout_leader": callout_leader,
+            "subpaths": subpaths,
             "pts": pts,
             "segs": segs,
         })
@@ -218,14 +429,13 @@ def parse_page_annotations(page):
 
 
 def extract_subsystem_stamp_dictionary(doc_s):
-    """Extract authoritative RGB + Description for each Subsystem from Stamp tables."""
     sub_dict = {}
     for i in range(len(doc_s)):
         p = doc_s[i]
         inv_mat = p.derotation_matrix
         for a in (p.annots() or []):
             if a.type[1] == "Stamp":
-                clip_r = a.rect * inv_mat
+                clip_r = a.rect if p.rotation == 0 else (a.rect * inv_mat)
                 clip_r.normalize()
                 txt = p.get_text("text", clip=clip_r)
                 lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
@@ -252,12 +462,11 @@ def extract_subsystem_stamp_dictionary(doc_s):
 
 
 def score_textbox_to_pipe(lb, p):
-    """Score distance from FreeText label lb to pipe annotation p, respecting Callout tip & box orientation."""
-    if lb["subj"] == "Callout" and lb["pts"]:
-        ax, ay = lb["pts"][0]
+    if lb["subj"] == "Callout" and lb.get("callout_leader"):
+        ax, ay = lb["callout_leader"][0]
         return min(pt_seg_dist(ax, ay, *s) for s in p["segs"]), (ax, ay)
 
-    r = lb["rect"]
+    r = lb.get("callout_box") or lb["rect"]
     cx, cy = (r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0
     bw, bh = max(1.0, r[2] - r[0]), max(1.0, r[3] - r[1])
     is_vert_box = bh > bw * 1.6
@@ -268,17 +477,14 @@ def score_textbox_to_pipe(lb, p):
     for x1, y1, x2, y2 in p["segs"]:
         dc = pt_seg_dist(cx, cy, x1, y1, x2, y2)
         de = rect_seg_dist(r, x1, y1, x2, y2)
-        # Orientation alignment check
         sdx, sdy = abs(x2 - x1), abs(y2 - y1)
         orient_pen = 0.0
+        # Only penalize orientation mismatch for vertical text boxes against horizontal crossing pipes
         if is_vert_box and sdx > sdy * 2.0:
-            orient_pen = 18.0
-        elif is_horiz_box and sdy > sdx * 2.0:
-            orient_pen = 18.0
-        score = 0.55 * de + 0.45 * dc + orient_pen
+            orient_pen = 14.0
+        score = de + 0.08 * dc + orient_pen
         if score < best_score:
             best_score = score
-            # Project center onto segment for graph anchor
             dx, dy = x2 - x1, y2 - y1
             if dx == 0 and dy == 0:
                 best_pt = (x1, y1)
@@ -306,8 +512,119 @@ def norm_box(b, w, h):
     ]
 
 
+def is_red_boundary_flag_or_limit(it):
+    """Distinguish red boundary flags (Polygon Area / red arrows / 7+-vertex flag polylines) from red pipes."""
+    if it["type"] == "Polygon" and (
+        it["subj"] == "Area"
+        or color_dist(it["stroke"], (211, 47, 47)) <= 50
+        or color_dist(it["stroke"], (255, 0, 0)) <= 50
+    ):
+        return True
+    if it["type"] == "Line" and color_dist(it["stroke"], (255, 0, 0)) <= 40:
+        return True
+    if it["type"] == "PolyLine" and it["stroke"] == (255, 0, 0):
+        # Dashed red polylines (e.g. (4,4) or (4,3,2,3)) are ALWAYS Hydrotest pipes!
+        if it["dashes"]:
+            return False
+        # Multi-vertex red polylines (7+ vertices, like the 11-vertex flag triangle + pole) or thin width <= 2.5 are flags/limits
+        if len(it["pts"]) >= 7 or (0 < it["width"] <= 2.5):
+            return True
+    return False
+
+
+def synthesize_missing_boundary_flags(matched_pipes, matched_limits, w, h):
+    """
+    Ensure 100% of terminal boundary endpoints of a Hydrotest Package's pipe network have a red boundary flag.
+    Preserves all existing PDF boundary flags and adds a crisp red flag polygon only at unflagged terminal ends!
+    """
+    scale = w / 2384.0
+    # Collect all subpaths of matched_pipes
+    subpaths = []
+    for p in matched_pipes:
+        if p.get("subpaths"):
+            for sp in p["subpaths"]:
+                if len(sp) >= 2:
+                    subpaths.append(sp)
+        elif p.get("pts") and len(p["pts"]) >= 2:
+            subpaths.append(p["pts"])
+
+    if not subpaths:
+        return []
+
+    all_segs = [s for p in matched_pipes for s in p["segs"]]
+    existing_limit_segs = [s for lm in matched_limits for s in lm["segs"]]
+
+    # Collect candidate endpoints (start and end of each subpath)
+    candidates = []
+    for sp_idx, sp in enumerate(subpaths):
+        # Check total path length
+        plen = sum(math.hypot(sp[k+1][0] - sp[k][0], sp[k+1][1] - sp[k][1]) for k in range(len(sp) - 1))
+        if plen < 14.0 * scale:
+            continue
+        # Start endpoint sp[0] with inward vector toward sp[1]
+        p0, p1 = sp[0], sp[1]
+        d0 = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if d0 > 1e-3:
+            candidates.append((sp_idx, 0, p0[0], p0[1], (p1[0] - p0[0]) / d0, (p1[1] - p0[1]) / d0))
+        # End endpoint sp[-1] with inward vector toward sp[-2]
+        pn, pm = sp[-1], sp[-2]
+        dn = math.hypot(pm[0] - pn[0], pm[1] - pn[1])
+        if dn > 1e-3:
+            candidates.append((sp_idx, len(sp) - 1, pn[0], pn[1], (pm[0] - pn[0]) / dn, (pm[1] - pn[1]) / dn))
+
+    synth_flags = []
+    placed_pts = []
+
+    for sp_idx, v_idx, ex, ey, ux, uy in candidates:
+        # 1) Check if (ex, ey) is an interior junction touching ANOTHER subpath or non-adjacent segment of the same TP
+        is_interior = False
+        for o_idx, osp in enumerate(subpaths):
+            for k in range(len(osp) - 1):
+                if o_idx == sp_idx and (k == v_idx or k + 1 == v_idx):
+                    continue
+                d_seg = pt_seg_dist(ex, ey, osp[k][0], osp[k][1], osp[k+1][0], osp[k+1][1])
+                if d_seg <= 18.0 * scale:
+                    is_interior = True
+                    break
+            if is_interior:
+                break
+        if is_interior:
+            continue
+
+        # 2) Check if an existing PDF boundary flag is already within 30pt of (ex, ey)
+        has_pdf_flag = any(pt_seg_dist(ex, ey, *ls) <= 30.0 * scale for ls in existing_limit_segs)
+        if has_pdf_flag:
+            continue
+
+        # 3) Avoid placing two synthetic flags right on top of each other (< 14pt)
+        if any(math.hypot(ex - px, ey - py) < 14.0 * scale for px, py in placed_pts):
+            continue
+        placed_pts.append((ex, ey))
+
+        # 4) Build standard P&ID red boundary flag polygon perpendicular to the pipe at (ex, ey), pointing inward (ux, uy)
+        nx, ny = -uy, ux
+        # Orient flagpole consistently upward (ny < 0) or rightward (nx > 0)
+        if ny > 0.1 or (abs(ny) <= 0.1 and nx < 0):
+            nx, ny = -nx, -ny
+
+        pole_base = (ex - nx * 4.5 * scale, ey - ny * 4.5 * scale)
+        pole_tip = (ex + nx * 26.0 * scale, ey + ny * 26.0 * scale)
+        flag_tip = (ex + nx * 20.5 * scale + ux * 13.0 * scale, ey + ny * 20.5 * scale + uy * 13.0 * scale)
+        flag_base = (ex + nx * 15.0 * scale, ey + ny * 15.0 * scale)
+
+        flag_pts = [pole_base, pole_tip, flag_tip, flag_base, pole_base]
+        synth_flags.append({
+            "t": "gon",
+            "c": "#d32f2f",
+            "f": "#ef5350",
+            "w": 1.5,
+            "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in flag_pts],
+        })
+
+    return synth_flags
+
+
 def match_subsystem_page(items, w, h, stamp_dict):
-    """Match all annotations on a Subsystem PDF page to Subsystem codes."""
     scale = w / 2384.0
     labels = []
     pipes = []
@@ -324,7 +641,7 @@ def match_subsystem_page(items, w, h, stamp_dict):
         elif it["type"] in ("PolyLine", "Circle", "Line", "Polygon"):
             if c.startswith("Reviewer:"):
                 continue
-            if it["stroke"] == (255, 0, 0) and (it["type"] in ("Polygon", "Line") or len(it["pts"]) >= 6):
+            if is_red_boundary_flag_or_limit(it):
                 red_limits.append(it)
             elif it["stroke"]:
                 pipes.append(it)
@@ -332,10 +649,6 @@ def match_subsystem_page(items, w, h, stamp_dict):
     if not labels:
         return {}
 
-    # Distinct colors present among pipes on this page
-    # Determine each Subsystem code's RGB color on this page:
-    # 1) Check Stamp dictionary RGB if pipes with that color exist on this page
-    # 2) Otherwise vote using closest pipe to each label of that code
     code_to_rgb = {}
     codes_on_page = sorted(set(lb["code"] for lb in labels))
 
@@ -345,11 +658,9 @@ def match_subsystem_page(items, w, h, stamp_dict):
             s_rgb = s_info["rgb"]
             matching_pipes = [p for p in pipes if color_dist(p["stroke"], s_rgb) <= 12]
             if matching_pipes:
-                # Use the exact stroke tuple found on page
                 code_to_rgb[code] = Counter(p["stroke"] for p in matching_pipes).most_common(1)[0][0]
                 continue
 
-        # Vote from labels of this code
         votes = Counter()
         best_fallback = None
         best_fb_score = 9999.0
@@ -368,13 +679,6 @@ def match_subsystem_page(items, w, h, stamp_dict):
         elif best_fallback:
             code_to_rgb[code] = best_fallback
 
-    # Group pipes by assigned subsystem code
-    # Check if two codes on the same page share the same RGB color
-    rgb_owners = defaultdict(list)
-    for code, rgb in code_to_rgb.items():
-        if rgb:
-            rgb_owners[rgb].append(code)
-
     result = {}
     for code in codes_on_page:
         code_labels = [lb for lb in labels if lb["code"] == code]
@@ -384,7 +688,6 @@ def match_subsystem_page(items, w, h, stamp_dict):
 
         if rgb:
             cand_pipes = [p for p in pipes if color_dist(p["stroke"], rgb) <= 10]
-            # Check if another subsystem on this page also claims a color within 10
             competing_codes = [
                 other for other, orgb in code_to_rgb.items()
                 if other != code and orgb and color_dist(orgb, rgb) <= 10
@@ -392,9 +695,7 @@ def match_subsystem_page(items, w, h, stamp_dict):
             if not competing_codes:
                 matched_pipes = cand_pipes
             else:
-                # Partition cand_pipes via connected components + closest label
                 relevant_labels = [lb for lb in labels if lb["code"] in ([code] + competing_codes)]
-                # Build adjacency among cand_pipes
                 n = len(cand_pipes)
                 adj = defaultdict(list)
                 for a_i in range(n):
@@ -403,10 +704,8 @@ def match_subsystem_page(items, w, h, stamp_dict):
                         if d <= 20.0 * scale:
                             adj[a_i].append((b_i, max(1.0, d)))
                             adj[b_i].append((a_i, max(1.0, d)))
-                # Multi-source Dijkstra from all relevant_labels
                 dist_map = [999999.0] * n
                 owner_map = [None] * n
-                import heapq
                 pq = []
                 for lb in relevant_labels:
                     best_i, best_sc = None, 9999.0
@@ -434,31 +733,39 @@ def match_subsystem_page(items, w, h, stamp_dict):
         for p in matched_pipes:
             annot_idxs.add(p["idx"])
 
-        # Attach small red battery-limit markers touching matched_pipes
+        matched_limits = []
         for rl in red_limits:
             rl_w = rl["rect"][2] - rl["rect"][0]
             rl_h = rl["rect"][3] - rl["rect"][1]
-            if max(rl_w, rl_h) < 80.0 * scale:
-                if any(poly_dist(rl, mp, cutoff=15.0 * scale) <= 12.0 * scale for mp in matched_pipes):
+            if max(rl_w, rl_h) < 120.0 * scale:
+                if any(poly_dist(rl, mp, cutoff=22.0 * scale) <= 18.0 * scale for mp in matched_pipes):
                     annot_idxs.add(rl["idx"])
+                    matched_limits.append(rl)
 
         all_boxes = [lb["rect"] for lb in code_labels] + [p["rect"] for p in matched_pipes]
         label_infos = []
         for lb in code_labels:
-            lr = lb["rect"]
+            lr = lb.get("callout_box") or lb["rect"]
             lcx, lcy = (lr[0] + lr[2]) / 2.0, (lr[1] + lr[3]) / 2.0
             label_infos.append({
                 "box": norm_box(lr, w, h),
                 "zone": compute_grid_zone(lcx, lcy, w, h),
+                "vert": (lr[3] - lr[1]) > (lr[2] - lr[0]) * 1.5,
             })
 
-        # Store normalized polylines for "Both" overlay rendering!
         norm_polys = []
         for p in matched_pipes:
-            if p["pts"] and len(p["pts"]) >= 2:
+            if p.get("subpaths"):
+                for sp in p["subpaths"]:
+                    if len(sp) >= 2:
+                        norm_polys.append({
+                            "t": "gon" if p["type"] == "Polygon" else "poly",
+                            "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in sp],
+                        })
+            elif p["pts"] and len(p["pts"]) >= 2:
                 norm_polys.append({
-                    "t": "poly" if p["type"] != "Polygon" else "gon",
-                    "pts": [[round(pt[0] / w, 5), round(pt[1] / h, 5)] for pt in p["pts"]],
+                    "t": "gon" if p["type"] == "Polygon" else "poly",
+                    "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in p["pts"]],
                 })
             else:
                 norm_polys.append({
@@ -475,12 +782,20 @@ def match_subsystem_page(items, w, h, stamp_dict):
             "labels": label_infos,
             "full_bbox": norm_box(union_bbox(all_boxes), w, h),
             "polys": norm_polys,
+            "limits": [
+                {
+                    "t": "gon" if rl["type"] == "Polygon" else "poly",
+                    "c": "#ef4444",
+                    "f": "#ef4444",
+                    "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in rl["pts"]],
+                }
+                for rl in matched_limits if rl.get("pts")
+            ],
         }
     return result
 
 
 def normalize_tp_code(raw):
-    """Extract canonical TP code and parent Subsystem code."""
     s = raw.strip().upper()
     m = SUBSYS_FROM_TP_RE.match(s)
     subsys = f"{m.group(1)}-{m.group(2)}" if m else None
@@ -488,8 +803,7 @@ def normalize_tp_code(raw):
 
 
 def match_hydrotest_page(items, w, h):
-    """Match all annotations on a Hydrotest PDF page to individual TP codes."""
-    import heapq
+    """Match all annotations on a Hydrotest PDF page to individual TP codes using true /AP geometry & complete boundary flags."""
     scale = w / 2384.0
     labels = []
     pipes = []
@@ -507,14 +821,7 @@ def match_hydrotest_page(items, w, h):
         elif it["type"] in ("PolyLine", "Line", "Polygon", "Circle"):
             if c.startswith("Reviewer:"):
                 continue
-            # Identify red boundary markers vs real hydrotest pipes
-            is_spade = (it["type"] == "Polygon" and it["subj"] == "Area" and color_dist(it["stroke"], (211, 47, 47)) <= 45)
-            is_red_arrow = (it["stroke"] == (255, 0, 0) and (
-                it["type"] in ("Line", "Polygon")
-                or (0 < it["width"] <= 2.5 and not it["dashes"])
-                or len(it["pts"]) >= 8
-            ))
-            if is_spade or is_red_arrow:
+            if is_red_boundary_flag_or_limit(it):
                 limits.append(it)
             elif it["stroke"]:
                 pipes.append(it)
@@ -523,36 +830,45 @@ def match_hydrotest_page(items, w, h):
         return {}
 
     n_pipes = len(pipes)
-    # 1) Anchor each label to its closest pipe
-    label_anchors = [] # (label_dict, pipe_idx, score, anchor_pt)
+    # 1) Anchor each label to its closest pipe AND any parallel same-style pipe within 44pt of the label
+    label_anchors = []
     for lb in labels:
-        best_i, best_sc, best_pt = None, 9999.0, None
+        scored = []
         for i_p, p in enumerate(pipes):
             sc, apt = score_textbox_to_pipe(lb, p)
-            if sc < best_sc:
-                best_sc, best_i, best_pt = sc, i_p, apt
-        label_anchors.append((lb, best_i, best_sc, best_pt))
+            scored.append((sc, i_p, apt))
+        scored.sort(key=lambda x: x[0])
+        if scored:
+            best_sc, best_i, best_pt = scored[0]
+            label_anchors.append((lb, best_i, best_sc, best_pt))
+            # Check for parallel sibling pipes of the EXACT same style (stroke, fill, dashes) right next to the same label box!
+            if best_sc <= 55.0 * scale and lb["subj"] != "Callout":
+                p0 = pipes[best_i]
+                r_box = lb.get("callout_box") or lb["rect"]
+                for sc_other, i_other, apt_other in scored[1:6]:
+                    if sc_other > 46.0 * scale:
+                        break
+                    po = pipes[i_other]
+                    if color_dist(po["stroke"], p0["stroke"]) <= 8 and bool(po["dashes"]) == bool(p0["dashes"]):
+                        d_edge = min(rect_seg_dist(r_box, *s) for s in po["segs"])
+                        if d_edge <= 28.0 * scale:
+                            label_anchors.append((lb, i_other, sc_other, apt_other))
 
     # 2) Build same-style adjacency graph among pipes
-    # Check if two pipes meet right across a red spade/limit marker -> increase edge cost or block if different TPs
     spade_boxes = [lm["rect"] for lm in limits if lm["type"] == "Polygon"]
 
     def crosses_spade(p1, p2):
-        # Find closest point pair between p1 and p2
-        best_d = 9999.0
-        mx, my = 0.0, 0.0
+        best_d, mx, my = 9999.0, 0.0, 0.0
         for x1, y1, x2, y2 in p1["segs"]:
             for bx1, by1, bx2, by2 in p2["segs"]:
                 for px, py in ((x1, y1), (x2, y2)):
                     d = pt_seg_dist(px, py, bx1, by1, bx2, by2)
                     if d < best_d:
-                        best_d = d
-                        mx, my = px, py
+                        best_d, mx, my = d, px, py
                 for px, py in ((bx1, by1), (bx2, by2)):
                     d = pt_seg_dist(px, py, x1, y1, x2, y2)
                     if d < best_d:
-                        best_d = d
-                        mx, my = px, py
+                        best_d, mx, my = d, px, py
         for sb in spade_boxes:
             pad = 6.0 * scale
             if (sb[0] - pad) <= mx <= (sb[2] + pad) and (sb[1] - pad) <= my <= (sb[3] + pad):
@@ -566,11 +882,10 @@ def match_hydrotest_page(items, w, h):
             pj = pipes[j]
             if color_dist(pi["stroke"], pj["stroke"]) > 10:
                 continue
-            # Also require compatible dash style (solid vs dashed)
             if bool(pi["dashes"]) != bool(pj["dashes"]):
                 continue
-            d = poly_dist(pi, pj, cutoff=24.0 * scale)
-            if d <= 22.0 * scale:
+            d = poly_dist(pi, pj, cutoff=26.0 * scale)
+            if d <= 23.0 * scale:
                 spade_pen = 500.0 if crosses_spade(pi, pj) else 0.0
                 w_edge = max(1.0, d) + spade_pen
                 adj[i].append((j, w_edge))
@@ -582,7 +897,7 @@ def match_hydrotest_page(items, w, h):
     pq = []
 
     for lb, best_i, best_sc, _ in label_anchors:
-        if best_i is not None and best_sc <= 85.0 * scale:
+        if best_i is not None and best_sc <= 90.0 * scale:
             if best_sc < dist_map[best_i]:
                 dist_map[best_i] = best_sc
                 owner_map[best_i] = lb["code"]
@@ -592,34 +907,38 @@ def match_hydrotest_page(items, w, h):
         cd, u, c_own = heapq.heappop(pq)
         if cd > dist_map[u]:
             continue
-        seg_len_cost = sum(math.hypot(s[2] - s[0], s[3] - s[1]) for s in pipes[u]["segs"]) * 0.08
+        seg_len_cost = sum(math.hypot(s[2] - s[0], s[3] - s[1]) for s in pipes[u]["segs"]) * 0.06
         for v, w_edge in adj[u]:
-            # Do not cross a spade (w_edge >= 500) if v can be reached by another TP without crossing
             nd = cd + w_edge + seg_len_cost
             if nd < dist_map[v]:
                 dist_map[v] = nd
                 owner_map[v] = c_own
                 heapq.heappush(pq, (nd, v, c_own))
 
-    # 4) Fallback for any unowned pipe segment whose (stroke, bool(dashes)) belongs to a SINGLE TP on this page
-    style_to_tps = defaultdict(set)
-    for i_p, own in enumerate(owner_map):
-        if own:
-            style_key = (pipes[i_p]["stroke"], bool(pipes[i_p]["dashes"]))
-            style_to_tps[style_key].add(own)
-    for i_p in range(n_pipes):
-        if owner_map[i_p] is None:
-            style_key = (pipes[i_p]["stroke"], bool(pipes[i_p]["dashes"]))
-            # Try exact match or close color match
-            owners = style_to_tps.get(style_key)
-            if not owners:
-                close_owners = set()
-                for (st_rgb, st_dash), tpset in style_to_tps.items():
-                    if st_dash == style_key[1] and color_dist(st_rgb, style_key[0]) <= 10:
-                        close_owners |= tpset
-                owners = close_owners
-            if owners and len(owners) == 1:
-                owner_map[i_p] = next(iter(owners))
+    # 4) Assign any remaining unowned pipe segment to the spatially nearest TP on this page with matching style!
+    for _pass in range(2):
+        for i_p in range(n_pipes):
+            if owner_map[i_p] is not None:
+                continue
+            pi = pipes[i_p]
+            best_owner = None
+            best_dist = 999999.0
+            for j_p in range(n_pipes):
+                if owner_map[j_p] is None:
+                    continue
+                pj = pipes[j_p]
+                if bool(pi["dashes"]) != bool(pj["dashes"]):
+                    continue
+                if color_dist(pi["stroke"], pj["stroke"]) > 10:
+                    continue
+                # Bonus if fill color also matches
+                fill_pen = 0.0 if pi["fill"] == pj["fill"] else 45.0 * scale
+                d_bb = bbox_dist(pi["rect"], pj["rect"]) + fill_pen
+                if d_bb < best_dist:
+                    best_dist = d_bb
+                    best_owner = owner_map[j_p]
+            if best_owner is not None and best_dist <= 450.0 * scale:
+                owner_map[i_p] = best_owner
 
     # 5) Assemble per-TP result on this page
     codes_on_page = sorted(set(lb["code"] for lb in labels))
@@ -628,29 +947,28 @@ def match_hydrotest_page(items, w, h):
         code_labels = [lb for lb in labels if lb["code"] == code]
         subsys = code_labels[0]["subsys"]
         matched_pipes = [pipes[i_p] for i_p in range(n_pipes) if owner_map[i_p] == code]
-        # Ensure at least the anchor pipe is included if label had a valid close pipe
         if not matched_pipes:
             for lb, best_i, best_sc, _ in label_anchors:
-                if lb["code"] == code and best_i is not None and best_sc <= 90.0 * scale:
+                if lb["code"] == code and best_i is not None and best_sc <= 95.0 * scale:
                     matched_pipes.append(pipes[best_i])
 
         annot_idxs = set(lb["idx"] for lb in code_labels)
         for p in matched_pipes:
             annot_idxs.add(p["idx"])
 
-        # Attach nearby red spades / boundary markers touching matched_pipes
+        # Attach all existing PDF boundary flags / limit arrows touching matched_pipes (within 24pt)
+        matched_limits = []
         for lm in limits:
             lm_size = max(lm["rect"][2] - lm["rect"][0], lm["rect"][3] - lm["rect"][1])
-            # Include spade polygons and moderately sized limit arrows touching this TP's pipe
-            if lm_size <= 260.0 * scale:
-                if any(poly_dist(lm, mp, cutoff=14.0 * scale) <= 12.0 * scale for mp in matched_pipes):
+            if lm["type"] == "Polygon" or lm_size <= 280.0 * scale:
+                if any(poly_dist(lm, mp, cutoff=28.0 * scale) <= 24.0 * scale for mp in matched_pipes):
                     annot_idxs.add(lm["idx"])
+                    matched_limits.append(lm)
             else:
-                # Very long battery-limit line (like CPB2/CPPT divider on Page 3): include if pipe endpoint touches it!
-                if any(poly_dist(lm, mp, cutoff=8.0 * scale) <= 6.0 * scale for mp in matched_pipes):
+                if any(poly_dist(lm, mp, cutoff=12.0 * scale) <= 10.0 * scale for mp in matched_pipes):
                     annot_idxs.add(lm["idx"])
+                    matched_limits.append(lm)
 
-        # Determine dominant RGB stroke color of this TP
         if matched_pipes:
             rgb = Counter(p["stroke"] for p in matched_pipes).most_common(1)[0][0]
         else:
@@ -659,12 +977,72 @@ def match_hydrotest_page(items, w, h):
         all_boxes = [lb["rect"] for lb in code_labels] + [p["rect"] for p in matched_pipes]
         label_infos = []
         for lb in code_labels:
-            lr = lb["rect"]
+            lr = lb.get("callout_box") or lb["rect"]
             lcx, lcy = (lr[0] + lr[2]) / 2.0, (lr[1] + lr[3]) / 2.0
-            label_infos.append({
-                "box": norm_box(lr, w, h),
+            l_entry = {
+                "box": [round(x, 4) for x in norm_box(lr, w, h)],
                 "zone": compute_grid_zone(lcx, lcy, w, h),
-            })
+                "vert": (lr[3] - lr[1]) > (lr[2] - lr[0]) * 1.5,
+            }
+            if lb.get("callout_leader") and len(lb["callout_leader"]) >= 2:
+                l_entry["leader"] = [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in lb["callout_leader"]]
+            label_infos.append(l_entry)
+
+        # Serialize pipe polylines
+        norm_polys = []
+        for pp in matched_pipes:
+            c_hex = rgb_to_hex(pp["stroke"]) if pp["stroke"] else "#e11d48"
+            w_val = round(pp["width"], 1) if pp["width"] > 0 else 4.5
+            d_val = [round(x, 1) for x in pp["dashes"]] if pp["dashes"] else None
+            if pp.get("subpaths"):
+                for sp in pp["subpaths"]:
+                    if len(sp) >= 2:
+                        item_g = {
+                            "t": "gon" if pp["type"] == "Polygon" else "poly",
+                            "c": c_hex,
+                            "w": w_val,
+                            "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in sp],
+                        }
+                        if d_val:
+                            item_g["d"] = d_val
+                        norm_polys.append(item_g)
+            elif pp.get("pts") and len(pp["pts"]) >= 2:
+                item_g = {
+                    "t": "gon" if pp["type"] == "Polygon" else "poly",
+                    "c": c_hex,
+                    "w": w_val,
+                    "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in pp["pts"]],
+                }
+                if d_val:
+                    item_g["d"] = d_val
+                norm_polys.append(item_g)
+
+        # Serialize existing PDF boundary flags + synthesize missing terminal boundary flags!
+        norm_limits = []
+        for lm in matched_limits:
+            c_hex = rgb_to_hex(lm["stroke"]) if lm["stroke"] else "#d32f2f"
+            f_hex = rgb_to_hex(lm["fill"]) if lm["fill"] else "#ef5350"
+            if lm.get("subpaths"):
+                for sp in lm["subpaths"]:
+                    if len(sp) >= 2:
+                        norm_limits.append({
+                            "t": "gon" if (lm["type"] == "Polygon" or len(sp) >= 4) else "poly",
+                            "c": c_hex,
+                            "f": f_hex,
+                            "w": 1.6,
+                            "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in sp],
+                        })
+            elif lm.get("pts") and len(lm["pts"]) >= 2:
+                norm_limits.append({
+                    "t": "gon" if lm["type"] == "Polygon" else "poly",
+                    "c": c_hex,
+                    "f": f_hex,
+                    "w": 1.6,
+                    "pts": [[round(pt[0] / w, 4), round(pt[1] / h, 4)] for pt in lm["pts"]],
+                })
+
+        synth_limits = synthesize_missing_boundary_flags(matched_pipes, matched_limits, w, h)
+        norm_limits.extend(synth_limits)
 
         result[code] = {
             "subsys": subsys,
@@ -672,7 +1050,9 @@ def match_hydrotest_page(items, w, h):
             "rgb": list(rgb),
             "hex": rgb_to_hex(rgb),
             "labels": label_infos,
-            "full_bbox": norm_box(union_bbox(all_boxes), w, h),
+            "full_bbox": [round(x, 4) for x in norm_box(union_bbox(all_boxes), w, h)],
+            "polys": norm_polys,
+            "limits": norm_limits,
         }
     return result
 
@@ -688,7 +1068,7 @@ def build_index():
     stamp_dict = extract_subsystem_stamp_dictionary(doc_s)
     print(f"    Found {len(stamp_dict)} subsystem entries in Stamp legends.")
 
-    print(f"2/3 Indexing Subsystem PDF ({len(doc_s)} pages)...")
+    print(f"2/3 Indexing Subsystem PDF ({len(doc_s)} pages) with ISO 32000-1 /AP streams...")
     subsys_pages = {}
     dwg_to_subsys_pages = defaultdict(list)
     subsys_catalog = defaultdict(lambda: {"desc": "", "hex": "#e26c40", "rgb": [226, 108, 64], "pages": [], "tps": set()})
@@ -732,7 +1112,7 @@ def build_index():
                 "zones": sorted(set(l["zone"] for l in mdata["labels"])),
             })
 
-    print(f"3/3 Indexing Hydrotest PDF ({len(doc_h)} pages)...")
+    print(f"3/3 Indexing Hydrotest PDF ({len(doc_h)} pages) with ISO 32000-1 /AP streams & boundary flags...")
     hydro_pages = {}
     dwg_to_hydro_pages = defaultdict(list)
     tp_catalog = defaultdict(lambda: {"subsys": None, "hex": "#e11d48", "rgb": [225, 29, 72], "pages": []})
@@ -769,7 +1149,6 @@ def build_index():
             if mdata["subsys"]:
                 subsys_catalog[mdata["subsys"]]["tps"].add(tp_code)
 
-    # Backfill drawing titles across common drawings
     dwg_titles = {}
     for pinfo in list(subsys_pages.values()) + list(hydro_pages.values()):
         if pinfo["dwg"] and pinfo["title"] and pinfo["dwg"] not in dwg_titles:
@@ -778,7 +1157,6 @@ def build_index():
         if pinfo["dwg"] and not pinfo["title"]:
             pinfo["title"] = dwg_titles.get(pinfo["dwg"], "")
 
-    # Convert sets to sorted lists
     clean_subsys_catalog = {}
     for code in sorted(subsys_catalog.keys()):
         v = subsys_catalog[code]
@@ -803,7 +1181,6 @@ def build_index():
             "pages": v["pages"],
         }
 
-    # Build unified drawing master map
     all_dwgs = sorted(set(dwg_to_hydro_pages.keys()) | set(dwg_to_subsys_pages.keys()))
     drawings = {}
     for dwg in all_dwgs:
@@ -833,14 +1210,18 @@ def build_index():
     }
 
     with open(INDEX_PATH, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False)
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+
+    docs_index_path = os.path.join(BASE_DIR, "docs", "data", "pid_index.json")
+    if os.path.exists(os.path.dirname(docs_index_path)):
+        with open(docs_index_path, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
 
     doc_s.close()
     doc_h.close()
     dt = time.time() - t0
     size_mb = os.path.getsize(INDEX_PATH) / (1024 * 1024)
     print(f"Done in {dt:.1f}s! Saved {INDEX_PATH} ({size_mb:.2f} MB)")
-    print("Summary:", out["meta"])
 
 
 if __name__ == "__main__":
