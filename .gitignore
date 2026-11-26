@@ -1,0 +1,5 @@
+*.pdf
+__pycache__/
+*.pyc
+pid_app/data/
+pid_app/static/

@@ -1,0 +1,2395 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>P&amp;ID Markup Explorer — Subsystem &amp; Hydrotest Package</title>
+  <style>
+    :root {
+      --bg-deep: #070b14;
+      --bg-panel: #0f172a;
+      --bg-card: #1e293b;
+      --bg-hover: #283548;
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.32);
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --hydro: #f43f5e;
+      --subsys: #f97316;
+      --both: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==================== TOP HEADER ==================== */
+    .topbar {
+      background: rgba(11, 17, 32, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 100;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 14.5px;
+      color: #f1f5f9;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11.5px;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+      letter-spacing: 0.4px;
+    }
+    .brand-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+      display: block;
+    }
+
+    /* SEARCH BAR */
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+      max-width: 540px;
+    }
+    .search-box {
+      display: flex;
+      align-items: center;
+      background: #131d31;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0 11px;
+      height: 40px;
+      transition: all 0.16s ease;
+    }
+    .search-box:focus-within {
+      border-color: var(--accent);
+      background: #17233b;
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .search-icon {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-right: 8px;
+    }
+    #searchInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 500;
+      min-width: 0;
+    }
+    #searchInput::placeholder { color: #64748b; }
+    .clear-btn {
+      background: rgba(255,255,255,0.08);
+      border: none;
+      color: #cbd5e1;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 12px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      margin-left: 4px;
+    }
+    .clear-btn:hover { background: rgba(255,255,255,0.2); color: #fff; }
+    .kbd-hint {
+      font-size: 10.5px;
+      color: #64748b;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 2px 6px;
+      margin-left: 6px;
+      font-family: Consolas, monospace;
+    }
+
+    /* DROPDOWN */
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #152033;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      max-height: 68vh;
+      overflow-y: auto;
+      display: none;
+      z-index: 300;
+    }
+    .dropdown.open { display: block; }
+    .dd-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 13px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      transition: background 0.1s;
+    }
+    .dd-item:hover, .dd-item.active { background: #22324d; }
+    .dd-swatch {
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1.5px solid rgba(255,255,255,0.55);
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .dd-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+    }
+    .dd-badge.tp { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.38); }
+    .dd-badge.sub { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.38); }
+    .dd-badge.dwg { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.38); }
+    .dd-main { flex: 1; min-width: 0; }
+    .dd-code { font-family: 'Consolas', monospace; font-weight: 700; font-size: 13.5px; color: #fff; }
+    .dd-meta { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+
+    /* 3-MODE SWITCHER */
+    .mode-switcher {
+      display: flex;
+      background: #131d31;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .mode-btn:hover { color: #fff; }
+    .mode-btn.active[data-mode="hydro"] {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(225, 29, 72, 0.4);
+    }
+    .mode-btn.active[data-mode="subsys"] {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(234, 88, 12, 0.4);
+    }
+    .mode-btn.active[data-mode="both"] {
+      background: linear-gradient(135deg, #059669, #047857);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(5, 150, 105, 0.4);
+    }
+
+    /* TOP RIGHT BUTTONS */
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+    .btn {
+      background: #17233b;
+      border: 1px solid var(--border-strong);
+      color: #e2e8f0;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #223254; border-color: #64748b; }
+    .btn.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #fff;
+      box-shadow: 0 3px 12px rgba(2, 132, 199, 0.35);
+    }
+    .btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .mobile-only { display: none; }
+
+    /* ==================== SUB-FILTER BAR ==================== */
+    .subbar {
+      background: #0d1526;
+      border-bottom: 1px solid var(--border);
+      padding: 6px 14px;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      overflow-x: auto;
+      flex-shrink: 0;
+      scrollbar-width: thin;
+    }
+    .subbar.visible { display: flex; }
+    .subbar-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-family: Consolas, monospace;
+      background: #172238;
+      border: 1px solid var(--border-strong);
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s;
+    }
+    .chip:hover { border-color: var(--accent); color: #fff; transform: translateY(-1px); }
+    .chip.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+    }
+    .chip-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.5);
+      flex-shrink: 0;
+    }
+
+    /* ==================== MAIN WORKSPACE ==================== */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 345px;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      z-index: 40;
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .sidebar-header {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 11, 20, 0.6);
+    }
+    .sidebar-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .sidebar-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+    .sidebar-badge {
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .sidebar-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .dir-tabs {
+      display: flex;
+      gap: 5px;
+      margin-top: 9px;
+    }
+    .dir-tab {
+      flex: 1;
+      background: #172238;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .dir-tab.active {
+      background: #253655;
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .page-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .page-card {
+      background: #162033;
+      border: 1.5px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .page-card:hover {
+      background: #1e2c46;
+      border-color: rgba(148, 163, 184, 0.4);
+      transform: translateY(-1px);
+    }
+    .page-card.active {
+      background: linear-gradient(135deg, #173257 0%, #162844 100%);
+      border-color: var(--accent);
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.25);
+    }
+    .pc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .pc-dwg {
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      font-size: 12.5px;
+      color: #fff;
+    }
+    .pc-idx {
+      font-size: 11px;
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.15);
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-family: Consolas, monospace;
+    }
+    .pc-title {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pc-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .pbadge {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+    .pbadge.h { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.32); }
+    .pbadge.s { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.32); }
+    .pbadge.z {
+      background: rgba(56, 189, 248, 0.15);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      font-family: Consolas, monospace;
+    }
+    .pbadge.z:hover { background: #0284c7; color: #fff; }
+
+    /* ==================== VIEWER AREA ==================== */
+    .viewer-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #141b29;
+      position: relative;
+      min-width: 0;
+    }
+    .viewer-toolbar {
+      min-height: 44px;
+      background: #0d1424;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 6px 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+      z-index: 20;
+    }
+    .vt-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .vt-dwg {
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      font-size: 13px;
+      color: #38bdf8;
+      user-select: text;
+    }
+    .vt-title {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+    .vt-controls {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .equip-box-wrap {
+      display: flex;
+      align-items: center;
+      background: #152036;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 0 8px;
+      height: 30px;
+      gap: 5px;
+    }
+    .equip-box-wrap:focus-within { border-color: var(--accent); }
+    .equip-box-wrap input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 12px;
+      width: 150px;
+    }
+    .equip-count {
+      font-size: 11px;
+      color: #38bdf8;
+      font-family: Consolas, monospace;
+    }
+    .icon-btn {
+      background: #17233b;
+      border: 1px solid var(--border-strong);
+      color: #e2e8f0;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.12s;
+    }
+    .icon-btn:hover:not(:disabled) { background: #243556; border-color: #64748b; }
+    .icon-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+    .zoom-readout {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      min-width: 46px;
+      text-align: center;
+      color: #cbd5e1;
+    }
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      cursor: pointer;
+      background: #152036;
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 7px;
+    }
+
+    /* CANVAS VIEWPORT */
+    .canvas-viewport {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      background:
+        radial-gradient(circle at 50% 50%, #1e293b 0%, #0f1623 100%);
+    }
+    .canvas-viewport.dragging { cursor: grabbing; }
+    .stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      background: #ffffff;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.75);
+      will-change: transform;
+    }
+    #pidImage {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #markupSvg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    /* SVG MARKUP STYLES */
+    .pipe-corridor {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-opacity: 0.34;
+      mix-blend-mode: multiply;
+    }
+    .pipe-line {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      mix-blend-mode: multiply;
+    }
+    .spade-poly {
+      fill-opacity: 0.72;
+      stroke-width: 1.5;
+      mix-blend-mode: multiply;
+    }
+    @keyframes locatorPulse {
+      0%, 100% { stroke-opacity: 0.95; stroke-width: 3px; }
+      50% { stroke-opacity: 0.25; stroke-width: 6px; }
+    }
+    .locator-halo {
+      fill: rgba(250, 204, 21, 0.10);
+      stroke: #ef4444;
+      stroke-dasharray: 8 5;
+      vector-effect: non-scaling-stroke;
+      animation: locatorPulse 1.7s infinite ease-in-out;
+    }
+    .equip-highlight {
+      fill: rgba(6, 182, 212, 0.25);
+      stroke: #0891b2;
+      stroke-width: 2.5px;
+      vector-effect: non-scaling-stroke;
+    }
+    .equip-highlight.current {
+      fill: rgba(250, 204, 21, 0.36);
+      stroke: #dc2626;
+      stroke-width: 3.5px;
+    }
+
+    /* FLOATING HUD LEGEND ON DRAWING */
+    .drawing-hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      max-width: 360px;
+      z-index: 25;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.45);
+      pointer-events: auto;
+    }
+    .drawing-hud.show { display: flex; }
+    .hud-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .hud-sub {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* FLOATING MOBILE BOTTOM BAR */
+    .mobile-fab-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 6px 10px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 35;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    }
+
+    /* EMPTY STATE */
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      z-index: 10;
+    }
+    .empty-card {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 28px 30px;
+      max-width: 660px;
+      width: 100%;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+    .empty-card h2 {
+      color: #fff;
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .empty-card p {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .stat-box {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px;
+    }
+    .stat-num {
+      font-size: 18px;
+      font-weight: 800;
+      color: #38bdf8;
+      font-family: Consolas, monospace;
+    }
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .quick-examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    /* LOADING PILL */
+    .loading-pill {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent);
+      color: #e0f2fe;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      z-index: 60;
+      display: none;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+    }
+    .loading-pill.show { display: block; }
+
+    /* MOBILE DRAWER BACKDROP */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 38;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+
+    /* ==================== RESPONSIVE MOBILE LAYOUT ==================== */
+    @media (max-width: 900px) {
+      .topbar { padding: 8px 10px; gap: 8px; }
+      .brand-subtitle, .kbd-hint { display: none; }
+      .search-wrap { order: 3; min-width: 100%; max-width: 100%; }
+      .mode-switcher { order: 4; width: 100%; justify-content: space-between; }
+      .mode-btn { flex: 1; justify-content: center; padding: 7px 6px; font-size: 11.5px; }
+      .mobile-only { display: inline-flex; }
+      .desktop-only { display: none !important; }
+
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(86vw, 340px);
+        transform: translateX(-102%);
+        box-shadow: 12px 0 40px rgba(0,0,0,0.75);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .mobile-fab-bar.active { display: flex; }
+      .vt-title { display: none; }
+      .equip-box-wrap input { width: 110px; }
+      .empty-card { padding: 20px 16px; }
+      .empty-card h2 { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand" onclick="clearTarget()" title="Về trang chủ">
+      <div class="brand-logo">P&amp;ID</div>
+      <div>
+        <span>CPPT P&amp;ID Explorer</span>
+        <span class="brand-subtitle">Subsystem &amp; Hydrotest Markup</span>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input id="searchInput" type="text" autocomplete="off"
+               placeholder="Tìm Hydrotest (TP-...), Subsystem (CPPT-...), tên hệ thống, bản vẽ..." />
+        <button id="clearSearchBtn" class="clear-btn" title="Xóa">✕</button>
+        <span class="kbd-hint">Ctrl+K</span>
+      </div>
+      <div id="searchDropdown" class="dropdown"></div>
+    </div>
+
+    <div class="mode-switcher">
+      <button class="mode-btn" data-mode="hydro">Chỉ Hydrotest</button>
+      <button class="mode-btn" data-mode="subsys">Chỉ Subsystem</button>
+      <button class="mode-btn active" data-mode="both">Cả Hydrotest &amp; Subsystem</button>
+    </div>
+
+    <div class="top-actions">
+      <button id="mobileDrawerBtn" class="btn mobile-only" onclick="toggleMobileDrawer()">
+        📑 <span id="mobilePageCount">Danh mục</span>
+      </button>
+      <button id="exportBtn" class="btn primary" disabled title="Tải hoặc mở bản vẽ P&ID đã lọc highlight">
+        📥 <span class="desktop-only">Tải / In bản vẽ</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SUB-FILTER CHIP BAR -->
+  <div id="subBar" class="subbar"></div>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleMobileDrawer(false)"></div>
+
+    <!-- LEFT SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title-row">
+          <span id="sidebarHeading" class="sidebar-title">Danh mục hệ thống</span>
+          <span id="sidebarCount" class="sidebar-badge">—</span>
+        </div>
+        <div id="sidebarSub" class="sidebar-sub">Chọn hoặc gõ mã để lọc chỉ các trang có thông tin.</div>
+        <div id="dirTabs" class="dir-tabs">
+          <button class="dir-tab active" data-dir="subsys">Subsystem (167)</button>
+          <button class="dir-tab" data-dir="tp">Hydrotest (1118)</button>
+        </div>
+      </div>
+      <div id="pageList" class="page-list"></div>
+    </aside>
+
+    <!-- MAIN VIEWER -->
+    <main class="viewer-area">
+      <div class="viewer-toolbar">
+        <div class="vt-info">
+          <button id="prevPageBtn" class="icon-btn desktop-only" disabled title="Trang trước (←)">◀</button>
+          <button id="nextPageBtn" class="icon-btn desktop-only" disabled title="Trang tiếp (→)">▶</button>
+          <span id="vtDrawing" class="vt-dwg">—</span>
+          <span id="vtTitle" class="vt-title"></span>
+        </div>
+
+        <div class="vt-controls">
+          <div class="equip-box-wrap" title="Tìm thiết bị, van, line trên bản vẽ đang mở (vd: V-5001, VB-51123, 51099)">
+            <span style="font-size:12px;">🔧</span>
+            <input id="equipInput" type="text" placeholder="Tìm thiết bị / van..." disabled />
+            <span id="equipCount" class="equip-count"></span>
+            <button id="equipNextBtn" class="icon-btn" style="height:22px;padding:0 5px;border:none;" disabled>↵</button>
+          </div>
+
+          <label class="toggle-pill" title="Hiện khung định vị nhấp nháy quanh nhãn đang tìm">
+            <input type="checkbox" id="locatorToggle" checked />
+            <span>Khung nhãn</span>
+          </label>
+
+          <button id="focusMarkupBtn" class="icon-btn" disabled title="Zoom vào vùng highlight (Phím F)">🎯 Zoom vùng tìm</button>
+          <button id="fitPageBtn" class="icon-btn" disabled title="Vừa màn hình (Phím 0)">⛶ Toàn trang</button>
+          <button id="zoomOutBtn" class="icon-btn desktop-only" disabled>－</button>
+          <span id="zoomReadout" class="zoom-readout desktop-only">100%</span>
+          <button id="zoomInBtn" class="icon-btn desktop-only" disabled>＋</button>
+        </div>
+      </div>
+
+      <div id="viewport" class="canvas-viewport">
+        <div id="loadingPill" class="loading-pill">Đang tải bản vẽ P&amp;ID gốc độ nét cao...</div>
+
+        <!-- FLOATING HUD ON DRAWING -->
+        <div id="drawingHud" class="drawing-hud">
+          <div id="hudTitle" class="hud-title"></div>
+          <div id="hudSub" class="hud-sub"></div>
+        </div>
+
+        <!-- FLOATING MOBILE BOTTOM NAV -->
+        <div id="mobileFabBar" class="mobile-fab-bar">
+          <button class="icon-btn" onclick="loadMatchedPage(state.activePageIdx - 1, true)">◀</button>
+          <span id="mobilePageIndicator" style="font-size:12px;font-weight:700;font-family:Consolas,monospace;color:#f8fafc;padding:0 4px;">1/1</span>
+          <button class="icon-btn" onclick="loadMatchedPage(state.activePageIdx + 1, true)">▶</button>
+          <button class="icon-btn" onclick="zoomToActiveHighlight()">🎯 Zoom</button>
+          <button class="icon-btn" onclick="fitPageToViewport()">⛶ Fit</button>
+          <button class="icon-btn" onclick="toggleMobileDrawer(true)">📑 Trang</button>
+        </div>
+
+        <!-- WELCOME EMPTY STATE -->
+        <div id="emptyState" class="empty-state">
+          <div class="empty-card">
+            <h2>Tra cứu trực tuyến Subsystem &amp; Hydrotest P&amp;ID</h2>
+            <p>
+              Chỉ mở <b>đúng các bản vẽ có thông tin bạn tìm</b> và <b>chỉ highlight đúng đối tượng được chọn</b>
+              trên nền bản vẽ P&amp;ID thật sắc nét. Hỗ trợ đầy đủ trên cả <b>máy tính</b> và <b>điện thoại</b> (chụm 2 ngón tay để zoom).
+            </p>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div id="statDwgs" class="stat-num">187</div>
+                <div class="stat-lbl">Bản vẽ P&amp;ID</div>
+              </div>
+              <div class="stat-box">
+                <div id="statSubs" class="stat-num">167</div>
+                <div class="stat-lbl">Subsystem</div>
+              </div>
+              <div class="stat-box">
+                <div id="statTps" class="stat-num">1,118</div>
+                <div class="stat-lbl">Hydrotest Package</div>
+              </div>
+            </div>
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Bấm thử nhanh các mã tiêu biểu:</div>
+            <div class="quick-examples">
+              <button class="chip" onclick="selectTarget('tp', 'TP-CPPT-51-04-AU-001-V')">
+                <span class="chip-dot" style="background:#624901"></span>TP-CPPT-51-04-AU-001-V
+              </button>
+              <button class="chip" onclick="selectTarget('subsys', 'CPPT-50-05')">
+                <span class="chip-dot" style="background:#e26c40"></span>CPPT-50-05
+              </button>
+              <button class="chip" onclick="selectTarget('subsys', 'CPPT-51-04')">
+                <span class="chip-dot" style="background:#624901"></span>CPPT-51-04
+              </button>
+              <button class="chip" onclick="selectTarget('subsys', 'CPPT-10-01')">
+                <span class="chip-dot" style="background:#aec0ad"></span>CPPT-10-01 (Inlet Separator)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- DRAWING STAGE: CLEAN BASE IMAGE + VECTOR SVG OVERLAY -->
+        <div id="stage" class="stage" style="display:none;">
+          <img id="pidImage" alt="Clean P&ID Base Sheet" crossorigin="anonymous" />
+          <svg id="markupSvg" viewBox="0 0 2384 1684" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let INDEX = null;
+    let PAGE_TAGS = null;
+    let HAS_LOCAL_API = false;
+    let searchPool = [];
+
+    const SVG_W = 2384;
+    const SVG_H = 1684;
+
+    let state = {
+      target: null,          // { type: 'tp'|'subsys'|'dwg', code: string, tpFilter: string|null }
+      mode: 'both',          // 'hydro' | 'subsys' | 'both'
+      matchedPages: [],
+      activePageIdx: 0,
+      showLocator: true,
+      dirTab: 'subsys',
+      // Viewport transform
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      imgW: 4172,
+      imgH: 2947,
+      loadedBaseKey: null,
+      pendingFocusBox: null,
+      // Equipment search
+      equipHits: [],
+      equipIdx: 0,
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    async function init() {
+      el('loadingPill').textContent = 'Đang nạp cơ sở dữ liệu P&ID...';
+      el('loadingPill').classList.add('show');
+      try {
+        // Works both on GitHub Pages (./data/pid_index.json) and local Python server (/api/index or ./data/pid_index.json)
+        let res = await fetch('./data/pid_index.json');
+        if (!res.ok) {
+          res = await fetch('/api/index');
+          HAS_LOCAL_API = true;
+        }
+        INDEX = await res.json();
+
+        // Check if local server /api/index is alive for vector PDF export
+        fetch('/api/index', { method: 'HEAD' }).then(r => { if (r.ok) HAS_LOCAL_API = true; }).catch(() => {});
+
+        // Load client-side equipment/line tags asynchronously
+        fetch('./data/page_tags.json').then(r => r.ok ? r.json() : null).then(d => { PAGE_TAGS = d; }).catch(() => {});
+
+        el('statDwgs').textContent = INDEX.meta.unique_drawings;
+        el('statSubs').textContent = INDEX.meta.unique_subsystems;
+        el('statTps').textContent = INDEX.meta.unique_tps.toLocaleString();
+
+        buildSearchPool();
+        renderSidebarDirectory();
+        bindEvents();
+
+        // Support URL hash sharing (e.g. #subsys=CPPT-50-05&mode=both)
+        applyUrlHash();
+      } finally {
+        el('loadingPill').classList.remove('show');
+      }
+    }
+
+    function applyUrlHash() {
+      const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const m = h.get('mode');
+      if (m && ['hydro', 'subsys', 'both'].includes(m)) setMode(m, false);
+      if (h.get('tp') && INDEX.tps[h.get('tp')]) selectTarget('tp', h.get('tp'));
+      else if (h.get('subsys') && INDEX.subsystems[h.get('subsys')]) selectTarget('subsys', h.get('subsys'), h.get('tpFilter'));
+      else if (h.get('dwg') && INDEX.drawings[h.get('dwg')]) selectTarget('dwg', h.get('dwg'));
+    }
+
+    function updateUrlHash() {
+      if (!state.target) {
+        history.replaceState(null, '', location.pathname);
+        return;
+      }
+      const p = new URLSearchParams();
+      p.set(state.target.type, state.target.code);
+      if (state.target.tpFilter) p.set('tpFilter', state.target.tpFilter);
+      p.set('mode', state.mode);
+      history.replaceState(null, '', '#' + p.toString());
+    }
+
+    function buildSearchPool() {
+      searchPool = [];
+      for (const s of Object.values(INDEX.subsystems)) {
+        searchPool.push({
+          type: 'subsys',
+          code: s.code,
+          hex: s.hex,
+          searchStr: `${s.code} ${s.desc || ''}`.toUpperCase(),
+          meta: `${s.desc ? s.desc + ' • ' : ''}${s.pages.length} trang Subsystem • ${s.tps.length} gói TP`,
+        });
+      }
+      for (const t of Object.values(INDEX.tps)) {
+        searchPool.push({
+          type: 'tp',
+          code: t.code,
+          hex: t.hex,
+          searchStr: `${t.code} ${t.subsys || ''}`.toUpperCase(),
+          meta: `Subsystem: ${t.subsys || '—'} • ${t.pages.length} trang Hydrotest`,
+        });
+      }
+      for (const d of Object.values(INDEX.drawings)) {
+        searchPool.push({
+          type: 'dwg',
+          code: d.dwg,
+          hex: '#38bdf8',
+          searchStr: `${d.dwg} ${d.title || ''}`.toUpperCase(),
+          meta: `${d.title || 'Bản vẽ P&ID'} • Hydro tr.${d.hydro_pages.join(',') || '—'} | Sub tr.${d.subsys_pages.join(',') || '—'}`,
+        });
+      }
+    }
+
+    function toggleMobileDrawer(force) {
+      const sb = el('sidebar');
+      const bd = el('drawerBackdrop');
+      const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+      sb.classList.toggle('open', open);
+      bd.classList.toggle('open', open);
+    }
+
+    function selectTarget(type, code, tpFilter = null) {
+      state.target = { type, code, tpFilter };
+      el('searchInput').value = code;
+      el('clearSearchBtn').style.display = 'inline-flex';
+      el('searchDropdown').classList.remove('open');
+
+      if (type === 'subsys') {
+        const sObj = INDEX.subsystems[code];
+        if (sObj) {
+          if (state.mode === 'hydro' && sObj.tps.length === 0 && sObj.pages.length > 0) setMode('subsys', false);
+          else if (state.mode === 'subsys' && sObj.pages.length === 0 && sObj.tps.length > 0) setMode('hydro', false);
+        }
+      } else if (type === 'tp') {
+        const tObj = INDEX.tps[code];
+        if (tObj && state.mode === 'subsys' && (!tObj.subsys || !INDEX.subsystems[tObj.subsys]?.pages.length)) {
+          setMode('hydro', false);
+        }
+      }
+
+      updateUrlHash();
+      recomputeMatchedPages(true);
+    }
+
+    function clearTarget() {
+      state.target = null;
+      state.matchedPages = [];
+      state.equipHits = [];
+      state.loadedBaseKey = null;
+      el('searchInput').value = '';
+      el('clearSearchBtn').style.display = 'none';
+      el('subBar').classList.remove('visible');
+      el('stage').style.display = 'none';
+      el('drawingHud').classList.remove('show');
+      el('mobileFabBar').classList.remove('active');
+      el('emptyState').style.display = 'flex';
+      el('exportBtn').disabled = true;
+      el('equipInput').disabled = true;
+      el('equipInput').value = '';
+      el('equipCount').textContent = '';
+      el('vtDrawing').textContent = '—';
+      el('vtTitle').textContent = '';
+      el('mobilePageCount').textContent = 'Danh mục';
+      updateUrlHash();
+      updateToolbarButtons();
+      renderSidebarDirectory();
+    }
+
+    function setMode(newMode, recompute = true) {
+      state.mode = newMode;
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === newMode);
+      });
+      updateUrlHash();
+      if (recompute && state.target) {
+        const prevDwg = state.matchedPages[state.activePageIdx]?.dwg;
+        recomputeMatchedPages(false, prevDwg);
+      }
+    }
+
+    function unionNormBoxes(boxes) {
+      if (!boxes.length) return null;
+      return [
+        Math.min(...boxes.map(b => b[0])),
+        Math.min(...boxes.map(b => b[1])),
+        Math.max(...boxes.map(b => b[2])),
+        Math.max(...boxes.map(b => b[3])),
+      ];
+    }
+
+    function resolveHydroBasePage(hp, sp, dwg) {
+      if (hp) return hp;
+      if (dwg && INDEX.drawings[dwg]?.hydro_pages?.length) return INDEX.drawings[dwg].hydro_pages[0];
+      return 1;
+    }
+
+    function recomputeMatchedPages(resetToFirst = true, preserveDwg = null) {
+      const tgt = state.target;
+      if (!tgt) return;
+
+      renderSubBar();
+      const pages = [];
+      const mode = state.mode;
+
+      if (tgt.type === 'tp') {
+        const tpObj = INDEX.tps[tgt.code];
+        const parentSub = tpObj?.subsys;
+        const subObj = parentSub ? INDEX.subsystems[parentSub] : null;
+
+        if (mode === 'hydro' || mode === 'both') {
+          for (const pRef of (tpObj?.pages || [])) {
+            const hp = pRef.page;
+            const dwg = pRef.dwg;
+            const sp = dwg ? (INDEX.drawings[dwg]?.subsys_pages?.[0] || null) : null;
+            const hpData = INDEX.hydro_pages[String(hp)];
+            const tpPageData = hpData?.tps?.[tgt.code];
+            const spData = sp ? INDEX.subsys_pages[String(sp)] : null;
+            const hasSubOnPage = Boolean(mode === 'both' && parentSub && spData?.subsystems?.[parentSub]);
+
+            const labelBoxes = [...(tpPageData?.labels || [])];
+            const fullBoxes = [];
+            if (tpPageData?.full_bbox) fullBoxes.push(tpPageData.full_bbox);
+            if (hasSubOnPage && spData.subsystems[parentSub].full_bbox) {
+              fullBoxes.push(spData.subsystems[parentSub].full_bbox);
+            }
+
+            pages.push({
+              dwg,
+              title: hpData?.title || INDEX.drawings[dwg]?.title || '',
+              hydro_page: hp,
+              subsys_page: sp,
+              base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+              tps: [tgt.code],
+              subsystems: hasSubOnPage ? [parentSub] : [],
+              zones: pRef.zones || [],
+              labelBoxes,
+              focusBox: tpPageData?.full_bbox || unionNormBoxes(fullBoxes),
+              swatches: [tpObj.hex, ...(hasSubOnPage ? [subObj?.hex] : [])].filter(Boolean),
+            });
+          }
+        } else if (mode === 'subsys' && subObj) {
+          for (const pRef of subObj.pages) {
+            const sp = pRef.page;
+            const dwg = pRef.dwg;
+            const hp = dwg ? (INDEX.drawings[dwg]?.hydro_pages?.[0] || null) : null;
+            const spData = INDEX.subsys_pages[String(sp)];
+            const sPageData = spData?.subsystems?.[parentSub];
+            pages.push({
+              dwg,
+              title: spData?.title || INDEX.drawings[dwg]?.title || '',
+              hydro_page: hp,
+              subsys_page: sp,
+              base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+              tps: [],
+              subsystems: [parentSub],
+              zones: pRef.zones || [],
+              labelBoxes: sPageData?.labels || [],
+              focusBox: sPageData?.full_bbox || null,
+              swatches: [subObj.hex],
+            });
+          }
+        }
+      } else if (tgt.type === 'subsys') {
+        const subObj = INDEX.subsystems[tgt.code];
+        const activeTps = tgt.tpFilter ? [tgt.tpFilter] : (subObj?.tps || []);
+        const activeTpSet = new Set(activeTps);
+
+        if (mode === 'subsys') {
+          for (const pRef of (subObj?.pages || [])) {
+            const sp = pRef.page;
+            const dwg = pRef.dwg;
+            const hp = dwg ? (INDEX.drawings[dwg]?.hydro_pages?.[0] || null) : null;
+            const spData = INDEX.subsys_pages[String(sp)];
+            const sPageData = spData?.subsystems?.[tgt.code];
+            pages.push({
+              dwg,
+              title: spData?.title || INDEX.drawings[dwg]?.title || '',
+              hydro_page: hp,
+              subsys_page: sp,
+              base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+              tps: [],
+              subsystems: [tgt.code],
+              zones: pRef.zones || [],
+              labelBoxes: sPageData?.labels || [],
+              focusBox: sPageData?.full_bbox || null,
+              swatches: [subObj.hex],
+            });
+          }
+        } else if (mode === 'hydro') {
+          for (const hpData of Object.values(INDEX.hydro_pages)) {
+            const matchedTpsHere = Object.keys(hpData.tps || {}).filter(k => activeTpSet.has(k));
+            if (!matchedTpsHere.length) continue;
+            const hp = hpData.page;
+            const dwg = hpData.dwg;
+            const sp = dwg ? (INDEX.drawings[dwg]?.subsys_pages?.[0] || null) : null;
+            const labelBoxes = [], fullBoxes = [], swatches = [];
+            const zones = new Set();
+            for (const tpCode of matchedTpsHere) {
+              const td = hpData.tps[tpCode];
+              (td.labels || []).forEach(l => { labelBoxes.push(l); zones.add(l.zone); });
+              if (td.full_bbox) fullBoxes.push(td.full_bbox);
+              swatches.push(td.hex);
+            }
+            pages.push({
+              dwg,
+              title: hpData.title || INDEX.drawings[dwg]?.title || '',
+              hydro_page: hp,
+              subsys_page: sp,
+              base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+              tps: matchedTpsHere,
+              subsystems: [],
+              zones: [...zones].sort(),
+              labelBoxes,
+              focusBox: unionNormBoxes(fullBoxes),
+              swatches: [...new Set(swatches)],
+            });
+          }
+          pages.sort((a, b) => a.hydro_page - b.hydro_page);
+        } else {
+          // mode === 'both'
+          const dwgOrder = [];
+          const seenDwgs = new Set();
+          if (!tgt.tpFilter) {
+            for (const pRef of (subObj?.pages || [])) {
+              if (pRef.dwg && !seenDwgs.has(pRef.dwg)) { seenDwgs.add(pRef.dwg); dwgOrder.push(pRef.dwg); }
+            }
+          }
+          for (const hpData of Object.values(INDEX.hydro_pages)) {
+            const matchedTpsHere = Object.keys(hpData.tps || {}).filter(k => activeTpSet.has(k));
+            if (matchedTpsHere.length && hpData.dwg && !seenDwgs.has(hpData.dwg)) {
+              seenDwgs.add(hpData.dwg);
+              dwgOrder.push(hpData.dwg);
+            }
+          }
+
+          for (const dwg of dwgOrder) {
+            const dInfo = INDEX.drawings[dwg];
+            const sp = dInfo?.subsys_pages?.[0] || null;
+            const spData = sp ? INDEX.subsys_pages[String(sp)] : null;
+            const sPageData = spData?.subsystems?.[tgt.code] || null;
+
+            let hpCandidates = (dInfo?.hydro_pages || []).filter(hpNum => {
+              const hd = INDEX.hydro_pages[String(hpNum)];
+              return hd && Object.keys(hd.tps || {}).some(k => activeTpSet.has(k));
+            });
+            if (!hpCandidates.length && dInfo?.hydro_pages?.length) hpCandidates = [dInfo.hydro_pages[0]];
+            if (!hpCandidates.length) hpCandidates = [null];
+
+            for (const hp of hpCandidates) {
+              const hpData = hp ? INDEX.hydro_pages[String(hp)] : null;
+              const matchedTpsHere = hpData ? Object.keys(hpData.tps || {}).filter(k => activeTpSet.has(k)) : [];
+              const labelBoxes = [], fullBoxes = [], swatches = [];
+              const zones = new Set();
+
+              if (sPageData) {
+                (sPageData.labels || []).forEach(l => { labelBoxes.push(l); zones.add(l.zone); });
+                if (sPageData.full_bbox) fullBoxes.push(sPageData.full_bbox);
+                swatches.push(sPageData.hex);
+              }
+              for (const tpCode of matchedTpsHere) {
+                const td = hpData.tps[tpCode];
+                (td.labels || []).forEach(l => { labelBoxes.push(l); zones.add(l.zone); });
+                if (td.full_bbox) fullBoxes.push(td.full_bbox);
+                swatches.push(td.hex);
+              }
+
+              pages.push({
+                dwg,
+                title: hpData?.title || spData?.title || dInfo?.title || '',
+                hydro_page: hp,
+                subsys_page: sp,
+                base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+                tps: matchedTpsHere,
+                subsystems: sPageData ? [tgt.code] : [],
+                zones: [...zones].sort(),
+                labelBoxes,
+                focusBox: unionNormBoxes(fullBoxes),
+                swatches: [...new Set(swatches)],
+              });
+            }
+          }
+        }
+      } else if (tgt.type === 'dwg') {
+        const dInfo = INDEX.drawings[tgt.code];
+        if (dInfo) {
+          const sp = dInfo.subsys_pages?.[0] || null;
+          const spData = sp ? INDEX.subsys_pages[String(sp)] : null;
+          const hpList = dInfo.hydro_pages?.length ? dInfo.hydro_pages : [null];
+          for (const hp of hpList) {
+            const hpData = hp ? INDEX.hydro_pages[String(hp)] : null;
+            const allTpsHere = hpData ? Object.keys(hpData.tps || {}) : [];
+            const allSubsHere = spData ? Object.keys(spData.subsystems || {}) : [];
+            const chosenTps = tgt.tpFilter && allTpsHere.includes(tgt.tpFilter) ? [tgt.tpFilter] : (tgt.tpFilter ? [] : allTpsHere);
+            const chosenSubs = tgt.tpFilter && allSubsHere.includes(tgt.tpFilter) ? [tgt.tpFilter] : (tgt.tpFilter ? [] : allSubsHere);
+
+            const labelBoxes = [], fullBoxes = [];
+            if (mode !== 'subsys' && hpData) {
+              for (const k of chosenTps) {
+                const td = hpData.tps[k];
+                if (td) { labelBoxes.push(...(td.labels || [])); if (td.full_bbox) fullBoxes.push(td.full_bbox); }
+              }
+            }
+            if (mode !== 'hydro' && spData) {
+              for (const k of chosenSubs) {
+                const sd = spData.subsystems[k];
+                if (sd) { labelBoxes.push(...(sd.labels || [])); if (sd.full_bbox) fullBoxes.push(sd.full_bbox); }
+              }
+            }
+            pages.push({
+              dwg: tgt.code,
+              title: dInfo.title || '',
+              hydro_page: hp,
+              subsys_page: sp,
+              base_hydro_page: resolveHydroBasePage(hp, sp, tgt.code),
+              tps: mode === 'subsys' ? [] : chosenTps,
+              subsystems: mode === 'hydro' ? [] : chosenSubs,
+              zones: [...new Set(labelBoxes.map(l => l.zone))].sort(),
+              labelBoxes,
+              focusBox: unionNormBoxes(fullBoxes),
+              swatches: ['#38bdf8'],
+            });
+          }
+        }
+      }
+
+      state.matchedPages = pages;
+      el('mobilePageCount').textContent = `${pages.length} trang`;
+
+      let nextIdx = 0;
+      if (!resetToFirst && preserveDwg) {
+        const found = pages.findIndex(p => p.dwg === preserveDwg);
+        if (found >= 0) nextIdx = found;
+      }
+      renderMatchedPageList();
+      if (pages.length > 0) {
+        el('mobileFabBar').classList.add('active');
+        loadMatchedPage(nextIdx, resetToFirst || nextIdx !== state.activePageIdx);
+      } else {
+        el('stage').style.display = 'none';
+        el('drawingHud').classList.remove('show');
+        el('mobileFabBar').classList.remove('active');
+        el('emptyState').style.display = 'flex';
+        el('exportBtn').disabled = true;
+      }
+    }
+
+    function renderSubBar() {
+      const bar = el('subBar');
+      const tgt = state.target;
+      bar.innerHTML = '';
+      if (!tgt) { bar.classList.remove('visible'); return; }
+
+      if (tgt.type === 'tp') {
+        const tpObj = INDEX.tps[tgt.code];
+        const parentSub = tpObj?.subsys;
+        const subObj = parentSub ? INDEX.subsystems[parentSub] : null;
+        if (parentSub && subObj) {
+          bar.classList.add('visible');
+          const lbl = document.createElement('span');
+          lbl.className = 'subbar-label';
+          lbl.textContent = `Subsystem ${parentSub}${subObj.desc ? ' (' + subObj.desc + ')' : ''}:`;
+          bar.appendChild(lbl);
+
+          const openSubBtn = document.createElement('button');
+          openSubBtn.className = 'chip';
+          openSubBtn.innerHTML = `<span class="chip-dot" style="background:${subObj.hex}"></span>Mở toàn bộ ${parentSub} (${subObj.tps.length} gói TP)`;
+          openSubBtn.onclick = () => selectTarget('subsys', parentSub);
+          bar.appendChild(openSubBtn);
+        } else {
+          bar.classList.remove('visible');
+        }
+      } else if (tgt.type === 'subsys') {
+        const subObj = INDEX.subsystems[tgt.code];
+        if (subObj && subObj.tps.length > 0 && state.mode !== 'subsys') {
+          bar.classList.add('visible');
+          const lbl = document.createElement('span');
+          lbl.className = 'subbar-label';
+          lbl.textContent = `${tgt.code}${subObj.desc ? ' (' + subObj.desc + ')' : ''} — Lọc gói Hydrotest:`;
+          bar.appendChild(lbl);
+
+          const allChip = document.createElement('button');
+          allChip.className = 'chip' + (!tgt.tpFilter ? ' active' : '');
+          allChip.textContent = `Tất cả (${subObj.tps.length})`;
+          allChip.onclick = () => { state.target.tpFilter = null; updateUrlHash(); recomputeMatchedPages(false, state.matchedPages[state.activePageIdx]?.dwg); };
+          bar.appendChild(allChip);
+
+          for (const tpCode of subObj.tps) {
+            const tObj = INDEX.tps[tpCode];
+            const c = document.createElement('button');
+            c.className = 'chip' + (tgt.tpFilter === tpCode ? ' active' : '');
+            const shortName = tpCode.replace(`TP-${tgt.code}-`, '');
+            c.innerHTML = `<span class="chip-dot" style="background:${tObj?.hex || '#f43f5e'}"></span>${shortName}`;
+            c.title = tpCode;
+            c.onclick = () => { state.target.tpFilter = tpCode; updateUrlHash(); recomputeMatchedPages(true); };
+            bar.appendChild(c);
+          }
+        } else if (subObj?.desc) {
+          bar.classList.add('visible');
+          bar.innerHTML = `<span class="subbar-label">Subsystem <b>${tgt.code}</b> — ${subObj.desc}</span>`;
+        } else {
+          bar.classList.remove('visible');
+        }
+      } else if (tgt.type === 'dwg') {
+        const dInfo = INDEX.drawings[tgt.code];
+        const sp = dInfo?.subsys_pages?.[0];
+        const hp = dInfo?.hydro_pages?.[0];
+        const subs = sp ? Object.keys(INDEX.subsys_pages[String(sp)]?.subsystems || {}) : [];
+        const tps = hp ? Object.keys(INDEX.hydro_pages[String(hp)]?.tps || {}) : [];
+        if (subs.length || tps.length) {
+          bar.classList.add('visible');
+          const lbl = document.createElement('span');
+          lbl.className = 'subbar-label';
+          lbl.textContent = 'Lọc riêng trên bản vẽ này:';
+          bar.appendChild(lbl);
+
+          const allChip = document.createElement('button');
+          allChip.className = 'chip' + (!tgt.tpFilter ? ' active' : '');
+          allChip.textContent = 'Tất cả';
+          allChip.onclick = () => { state.target.tpFilter = null; recomputeMatchedPages(false); };
+          bar.appendChild(allChip);
+
+          for (const s of subs) {
+            const c = document.createElement('button');
+            c.className = 'chip' + (tgt.tpFilter === s ? ' active' : '');
+            c.innerHTML = `<span class="chip-dot" style="background:${INDEX.subsystems[s]?.hex || '#f97316'}"></span>${s}`;
+            c.onclick = () => { state.target.tpFilter = s; recomputeMatchedPages(false); };
+            bar.appendChild(c);
+          }
+          for (const t of tps) {
+            const c = document.createElement('button');
+            c.className = 'chip' + (tgt.tpFilter === t ? ' active' : '');
+            c.innerHTML = `<span class="chip-dot" style="background:${INDEX.tps[t]?.hex || '#f43f5e'}"></span>${t}`;
+            c.onclick = () => { state.target.tpFilter = t; recomputeMatchedPages(false); };
+            bar.appendChild(c);
+          }
+        } else {
+          bar.classList.remove('visible');
+        }
+      }
+    }
+
+    function renderMatchedPageList() {
+      el('dirTabs').style.display = 'none';
+      const list = el('pageList');
+      list.innerHTML = '';
+      const pages = state.matchedPages;
+
+      el('sidebarHeading').textContent = `Trang có ${state.target.tpFilter || state.target.code}`;
+      el('sidebarCount').textContent = `${pages.length} trang`;
+      el('sidebarSub').textContent = pages.length
+        ? 'Chỉ hiển thị các bản vẽ có đối tượng này. Bấm vào ô lưới (vd Ô B4) để zoom thẳng tới nhãn.'
+        : 'Không có trang ở chế độ này (hãy đổi chế độ hiển thị).';
+
+      pages.forEach((p, idx) => {
+        const card = document.createElement('div');
+        card.className = 'page-card' + (idx === state.activePageIdx ? ' active' : '');
+        card.onclick = () => {
+          loadMatchedPage(idx, true);
+          toggleMobileDrawer(false);
+        };
+
+        const swatchesHtml = (p.swatches || []).slice(0, 5)
+          .map(hex => `<span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${hex};border:1px solid rgba(255,255,255,0.5);"></span>`)
+          .join('');
+
+        let badges = '';
+        if (p.hydro_page && state.mode !== 'subsys') {
+          badges += `<span class="pbadge h">Hydro: Tr.${p.hydro_page}/${INDEX.meta.hydro_total_pages}</span>`;
+        }
+        if (p.subsys_page && state.mode !== 'hydro') {
+          badges += `<span class="pbadge s">Subsys: Tr.${p.subsys_page}/${INDEX.meta.subsys_total_pages}</span>`;
+        }
+        for (const lb of (p.labelBoxes || []).slice(0, 6)) {
+          badges += `<span class="pbadge z" data-box="${lb.box.join(',')}" title="Zoom tới nhãn tại ô lưới ${lb.zone}">Ô ${lb.zone}</span>`;
+        }
+
+        card.innerHTML = `
+          <div class="pc-top">
+            <span class="pc-dwg">${p.dwg || 'N/A'}</span>
+            <span style="display:flex;align-items:center;gap:5px;">${swatchesHtml}<span class="pc-idx">${idx + 1}/${pages.length}</span></span>
+          </div>
+          <div class="pc-title">${p.title || 'PIPING AND INSTRUMENTATION DIAGRAM'}</div>
+          <div class="pc-badges">${badges}</div>
+        `;
+
+        card.querySelectorAll('.pbadge.z').forEach(zb => {
+          zb.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const coords = zb.dataset.box.split(',').map(Number);
+            toggleMobileDrawer(false);
+            if (idx !== state.activePageIdx) {
+              loadMatchedPage(idx, false, coords);
+            } else {
+              zoomToNormBox(coords, 0.08);
+            }
+          });
+        });
+
+        list.appendChild(card);
+      });
+    }
+
+    function renderSidebarDirectory() {
+      el('dirTabs').style.display = 'flex';
+      el('sidebarHeading').textContent = 'Danh mục toàn bộ';
+      const list = el('pageList');
+      list.innerHTML = '';
+
+      if (state.dirTab === 'subsys') {
+        const subs = Object.values(INDEX.subsystems);
+        el('sidebarCount').textContent = `${subs.length} mã`;
+        el('sidebarSub').textContent = 'Chọn nhanh 1 Subsystem hoặc gõ tìm kiếm phía trên:';
+        for (const s of subs) {
+          const item = document.createElement('div');
+          item.className = 'page-card';
+          item.onclick = () => { selectTarget('subsys', s.code); toggleMobileDrawer(false); };
+          item.innerHTML = `
+            <div class="pc-top">
+              <span class="pc-dwg" style="display:flex;align-items:center;gap:7px;">
+                <span style="width:13px;height:13px;border-radius:4px;background:${s.hex};display:inline-block;border:1px solid rgba(255,255,255,0.5);"></span>
+                ${s.code}
+              </span>
+              <span class="pc-idx">${s.pages.length} Sub • ${s.tps.length} TP</span>
+            </div>
+            ${s.desc ? `<div class="pc-title">${s.desc}</div>` : ''}
+          `;
+          list.appendChild(item);
+        }
+      } else {
+        const tps = Object.values(INDEX.tps);
+        el('sidebarCount').textContent = `${tps.length} mã`;
+        el('sidebarSub').textContent = 'Hiển thị 150 gói đầu (gõ vào ô Search để tìm bất kỳ gói nào):';
+        for (const t of tps.slice(0, 150)) {
+          const item = document.createElement('div');
+          item.className = 'page-card';
+          item.onclick = () => { selectTarget('tp', t.code); toggleMobileDrawer(false); };
+          item.innerHTML = `
+            <div class="pc-top">
+              <span class="pc-dwg" style="display:flex;align-items:center;gap:7px;">
+                <span style="width:13px;height:13px;border-radius:4px;background:${t.hex};display:inline-block;border:1px solid rgba(255,255,255,0.5);"></span>
+                ${t.code}
+              </span>
+              <span class="pc-idx">${t.pages.length} trang</span>
+            </div>
+            <div class="pc-title">Subsystem: ${t.subsys || '—'}</div>
+          `;
+          list.appendChild(item);
+        }
+      }
+    }
+
+    function loadMatchedPage(idx, autoFocus = true, customFocusBox = null) {
+      if (idx < 0 || idx >= state.matchedPages.length) return;
+      state.activePageIdx = idx;
+      state.equipHits = [];
+      el('equipCount').textContent = '';
+
+      document.querySelectorAll('.page-card').forEach((c, i) => {
+        c.classList.toggle('active', i === idx);
+      });
+
+      const spec = state.matchedPages[idx];
+      el('emptyState').style.display = 'none';
+      el('exportBtn').disabled = false;
+      el('equipInput').disabled = false;
+      el('vtDrawing').textContent = spec.dwg || '';
+      const pageNote = [
+        spec.hydro_page ? `Hydro tr.${spec.hydro_page}` : '',
+        spec.subsys_page ? `Subsys tr.${spec.subsys_page}` : '',
+      ].filter(Boolean).join(' • ');
+      el('vtTitle').textContent = `${pageNote}${spec.title ? ' — ' + spec.title : ''}`;
+      el('mobilePageIndicator').textContent = `${idx + 1}/${state.matchedPages.length}`;
+      updateToolbarButtons();
+      updateDrawingHud(spec);
+
+      state.pendingFocusBox = customFocusBox || (autoFocus ? spec.focusBox : null);
+      const baseKey = `h_${spec.base_hydro_page}`;
+      const img = el('pidImage');
+
+      if (state.loadedBaseKey === baseKey && img.complete && img.naturalWidth > 0) {
+        // Instant 0ms mode/markup switch without reloading base image!
+        renderVectorMarkupSvg();
+        if (state.pendingFocusBox) {
+          zoomToNormBox(state.pendingFocusBox, 0.13);
+          state.pendingFocusBox = null;
+        }
+      } else {
+        state.loadedBaseKey = baseKey;
+        el('loadingPill').textContent = `Đang mở bản vẽ ${spec.dwg}...`;
+        el('loadingPill').classList.add('show');
+        img.src = `./drawings/${baseKey}.webp`;
+      }
+    }
+
+    function updateDrawingHud(spec) {
+      const hud = el('drawingHud');
+      if (!spec || !state.target) {
+        hud.classList.remove('show');
+        return;
+      }
+      hud.classList.add('show');
+      const code = state.target.tpFilter || state.target.code;
+      const modeNames = {
+        hydro: 'Chế độ: Chỉ Hydrotest',
+        subsys: 'Chế độ: Chỉ Subsystem',
+        both: 'Chế độ: Cả Hydrotest & Subsystem',
+      };
+      const sw = (spec.swatches || ['#38bdf8'])[0];
+      el('hudTitle').innerHTML = `
+        <span style="width:12px;height:12px;border-radius:3px;background:${sw};display:inline-block;border:1px solid #fff;"></span>
+        <span>${code}</span>
+        <span style="font-size:10.5px;color:#38bdf8;font-family:Consolas,monospace;">(${state.activePageIdx + 1}/${state.matchedPages.length})</span>
+      `;
+      const zonesTxt = spec.zones?.length ? ` • Ô lưới: ${spec.zones.join(', ')}` : '';
+      el('hudSub').textContent = `${modeNames[state.mode]}${zonesTxt}`;
+    }
+
+    /* ==================== VECTOR SVG MARKUP ENGINE ==================== */
+    function createSvgEl(tag, attrs) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+      return node;
+    }
+
+    function appendGeomNode(parent, g, className, defaultWidth, overrideColor = null) {
+      const stroke = overrideColor || g.c || '#e11d48';
+      const sw = g.w ? g.w * 1.15 : defaultWidth;
+      const dash = g.d && g.d.length ? g.d.map(x => x * 1.5).join(' ') : null;
+
+      if ((g.t === 'poly' || g.t === 'gon') && g.pts && g.pts.length >= 2) {
+        const ptsStr = g.pts.map(p => `${(p[0] * SVG_W).toFixed(1)},${(p[1] * SVG_H).toFixed(1)}`).join(' ');
+        if (g.t === 'gon') {
+          parent.appendChild(createSvgEl('polygon', {
+            points: ptsStr,
+            class: className,
+            stroke,
+            fill: g.f || stroke,
+            'stroke-width': sw,
+          }));
+        } else {
+          parent.appendChild(createSvgEl('polyline', {
+            points: ptsStr,
+            class: className,
+            stroke,
+            'stroke-width': sw,
+            'stroke-dasharray': dash,
+          }));
+        }
+      } else if (g.box) {
+        const [x0, y0, x1, y1] = g.box;
+        if (g.t === 'oval') {
+          parent.appendChild(createSvgEl('ellipse', {
+            cx: ((x0 + x1) / 2) * SVG_W,
+            cy: ((y0 + y1) / 2) * SVG_H,
+            rx: Math.max(3, ((x1 - x0) / 2) * SVG_W),
+            ry: Math.max(3, ((y1 - y0) / 2) * SVG_H),
+            class: className,
+            stroke,
+            'stroke-width': sw,
+          }));
+        } else {
+          parent.appendChild(createSvgEl('rect', {
+            x: x0 * SVG_W,
+            y: y0 * SVG_H,
+            width: Math.max(3, (x1 - x0) * SVG_W),
+            height: Math.max(3, (y1 - y0) * SVG_H),
+            class: className,
+            stroke,
+            fill: g.f || 'none',
+            'stroke-width': sw,
+          }));
+        }
+      }
+    }
+
+    function appendLabelBox(parent, lb, text, borderColor, textColor, fillBg, occupiedBoxes) {
+      let [x0, y0, x1, y1] = lb.box.map((v, i) => v * (i % 2 === 0 ? SVG_W : SVG_H));
+      const isVert = Boolean(lb.vert);
+
+      // Avoid exact collision with an already placed label
+      for (let step = 0; step < 3; step++) {
+        const hit = occupiedBoxes.some(ob => !(x1 < ob[0] || x0 > ob[2] || y1 < ob[1] || y0 > ob[3]));
+        if (!hit) break;
+        y0 -= 21;
+        y1 -= 21;
+      }
+      occupiedBoxes.push([x0, y0, x1, y1]);
+
+      // Callout leader line if present
+      if (lb.leader && lb.leader.length >= 2) {
+        const ptsStr = lb.leader.map(p => `${(p[0] * SVG_W).toFixed(1)},${(p[1] * SVG_H).toFixed(1)}`).join(' ');
+        parent.appendChild(createSvgEl('polyline', {
+          points: ptsStr,
+          fill: 'none',
+          stroke: '#dc2626',
+          'stroke-width': 1.8,
+        }));
+        const tip = lb.leader[0];
+        parent.appendChild(createSvgEl('circle', {
+          cx: tip[0] * SVG_W,
+          cy: tip[1] * SVG_H,
+          r: 3.5,
+          fill: '#dc2626',
+        }));
+      }
+
+      const bw = Math.max(isVert ? 19 : 72, x1 - x0);
+      const bh = Math.max(isVert ? 72 : 19, y1 - y0);
+      const cx = x0 + bw / 2;
+      const cy = y0 + bh / 2;
+
+      parent.appendChild(createSvgEl('rect', {
+        x: x0,
+        y: y0,
+        width: bw,
+        height: bh,
+        rx: 2.5,
+        fill: fillBg,
+        stroke: borderColor,
+        'stroke-width': 1.6,
+      }));
+
+      const txtEl = createSvgEl('text', {
+        x: cx,
+        y: cy,
+        fill: textColor,
+        'font-family': 'Arial, Helvetica, sans-serif',
+        'font-size': text.length > 18 ? 10.5 : 11.5,
+        'font-weight': '700',
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      });
+      if (isVert) {
+        txtEl.setAttribute('transform', `rotate(-90 ${cx.toFixed(1)} ${cy.toFixed(1)})`);
+      }
+      txtEl.textContent = text;
+      parent.appendChild(txtEl);
+    }
+
+    function renderVectorMarkupSvg() {
+      const svg = el('markupSvg');
+      svg.innerHTML = '';
+      const spec = state.matchedPages[state.activePageIdx];
+      if (!spec) return;
+
+      const spData = spec.subsys_page ? INDEX.subsys_pages[String(spec.subsys_page)] : null;
+      const hpData = spec.hydro_page ? INDEX.hydro_pages[String(spec.hydro_page)] : null;
+      const occupiedBoxes = [];
+
+      // 1) SUBSYSTEM MARKUP LAYER
+      if (state.mode !== 'hydro' && spData && spec.subsystems.length) {
+        const isCorridor = state.mode === 'both' && spec.tps.length > 0;
+        for (const subCode of spec.subsystems) {
+          const sdata = spData.subsystems?.[subCode];
+          if (!sdata) continue;
+          for (const g of (sdata.polys || [])) {
+            appendGeomNode(
+              svg,
+              g,
+              isCorridor ? 'pipe-corridor' : 'pipe-line',
+              isCorridor ? 13.0 : 5.2,
+              sdata.hex
+            );
+          }
+          for (const lm of (sdata.limits || [])) {
+            appendGeomNode(svg, lm, 'spade-poly', 2.2, '#ef4444');
+          }
+        }
+      }
+
+      // 2) HYDROTEST PACKAGE MARKUP LAYER
+      if (state.mode !== 'subsys' && hpData && spec.tps.length) {
+        for (const tpCode of spec.tps) {
+          const tdata = hpData.tps?.[tpCode];
+          if (!tdata) continue;
+          for (const g of (tdata.polys || [])) {
+            appendGeomNode(svg, g, 'pipe-line', 4.8);
+          }
+          for (const lm of (tdata.limits || [])) {
+            const isArea = lm.t === 'gon';
+            appendGeomNode(svg, lm, isArea ? 'spade-poly' : 'pipe-line', isArea ? 1.6 : 2.5);
+          }
+        }
+      }
+
+      // 3) LABELS LAYER (drawn on top of pipes so text is always 100% legible)
+      if (state.mode !== 'subsys' && hpData && spec.tps.length) {
+        for (const tpCode of spec.tps) {
+          const tdata = hpData.tps?.[tpCode];
+          if (!tdata) continue;
+          for (const lb of (tdata.labels || [])) {
+            appendLabelBox(svg, lb, tpCode, '#ef4444', '#dc2626', 'rgba(255, 255, 255, 0.94)', occupiedBoxes);
+          }
+        }
+      }
+      if (state.mode !== 'hydro' && spData && spec.subsystems.length) {
+        for (const subCode of spec.subsystems) {
+          const sdata = spData.subsystems?.[subCode];
+          if (!sdata) continue;
+          for (const lb of (sdata.labels || [])) {
+            appendLabelBox(svg, lb, subCode, '#dc2626', '#111827', 'rgba(255, 255, 255, 0.94)', occupiedBoxes);
+          }
+        }
+      }
+
+      // 4) PULSING LOCATOR HALOS AROUND SEARCHED LABELS
+      if (state.showLocator) {
+        for (const lb of (spec.labelBoxes || [])) {
+          const [x0, y0, x1, y1] = lb.box;
+          const pad = 7;
+          svg.appendChild(createSvgEl('rect', {
+            x: x0 * SVG_W - pad,
+            y: y0 * SVG_H - pad,
+            width: Math.max(24, (x1 - x0) * SVG_W) + pad * 2,
+            height: Math.max(20, (y1 - y0) * SVG_H) + pad * 2,
+            rx: 5,
+            class: 'locator-halo',
+          }));
+        }
+      }
+
+      // 5) EQUIPMENT / VALVE / LINE SEARCH HIGHLIGHTS
+      state.equipHits.forEach((h, i) => {
+        const [x0, y0, x1, y1] = h.box;
+        const pad = 4;
+        svg.appendChild(createSvgEl('rect', {
+          x: x0 * SVG_W - pad,
+          y: y0 * SVG_H - pad,
+          width: (x1 - x0) * SVG_W + pad * 2,
+          height: (y1 - y0) * SVG_H + pad * 2,
+          rx: 4,
+          class: 'equip-highlight' + (i === state.equipIdx ? ' current' : ''),
+        }));
+      });
+    }
+
+    function updateToolbarButtons() {
+      const hasPage = state.matchedPages.length > 0 && state.target !== null;
+      el('prevPageBtn').disabled = !hasPage || state.activePageIdx <= 0;
+      el('nextPageBtn').disabled = !hasPage || state.activePageIdx >= state.matchedPages.length - 1;
+      el('focusMarkupBtn').disabled = !hasPage;
+      el('fitPageBtn').disabled = !hasPage;
+      el('zoomInBtn').disabled = !hasPage;
+      el('zoomOutBtn').disabled = !hasPage;
+    }
+
+    function applyTransform() {
+      el('stage').style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoom})`;
+      el('zoomReadout').textContent = `${Math.round(state.zoom * 100)}%`;
+    }
+
+    function fitPageToViewport() {
+      if (!state.imgW || !state.imgH) return;
+      const vp = el('viewport');
+      const pad = window.innerWidth < 900 ? 12 : 28;
+      const vw = vp.clientWidth - pad * 2;
+      const vh = vp.clientHeight - pad * 2;
+      state.zoom = Math.max(0.08, Math.min(vw / state.imgW, vh / state.imgH));
+      state.panX = (vp.clientWidth - state.imgW * state.zoom) / 2;
+      state.panY = (vp.clientHeight - state.imgH * state.zoom) / 2;
+      applyTransform();
+    }
+
+    function zoomToNormBox(box, padFrac = 0.13) {
+      if (!box || !state.imgW || !state.imgH) {
+        fitPageToViewport();
+        return;
+      }
+      const vp = el('viewport');
+      const vw = vp.clientWidth;
+      const vh = vp.clientHeight;
+      const bx0 = Math.max(0, box[0] - padFrac);
+      const by0 = Math.max(0, box[1] - padFrac);
+      const bx1 = Math.min(1, box[2] + padFrac);
+      const by1 = Math.min(1, box[3] + padFrac);
+
+      const pxW = Math.max(140, (bx1 - bx0) * state.imgW);
+      const pxH = Math.max(100, (by1 - by0) * state.imgH);
+      const minZ = Math.min(vw / state.imgW, vh / state.imgH);
+      const maxZ = window.innerWidth < 900 ? 1.85 : 2.3;
+      state.zoom = Math.max(minZ, Math.min(maxZ, Math.min((vw * 0.88) / pxW, (vh * 0.86) / pxH)));
+
+      const cx = ((box[0] + box[2]) / 2) * state.imgW;
+      const cy = ((box[1] + box[3]) / 2) * state.imgH;
+      state.panX = vw / 2 - cx * state.zoom;
+      state.panY = vh / 2 - cy * state.zoom;
+      applyTransform();
+    }
+
+    function zoomToActiveHighlight() {
+      const spec = state.matchedPages[state.activePageIdx];
+      if (spec) zoomToNormBox(spec.focusBox, 0.12);
+    }
+
+    async function runEquipSearch() {
+      const q = el('equipInput').value.trim().toUpperCase();
+      const spec = state.matchedPages[state.activePageIdx];
+      if (!spec || !q) {
+        state.equipHits = [];
+        el('equipCount').textContent = '';
+        el('equipNextBtn').disabled = true;
+        renderVectorMarkupSvg();
+        return;
+      }
+
+      // Use client-side PAGE_TAGS first (works 100% online on GitHub Pages!)
+      const hpKey = String(spec.base_hydro_page);
+      if (PAGE_TAGS && PAGE_TAGS[hpKey]) {
+        const hits = [];
+        for (const item of PAGE_TAGS[hpKey]) {
+          if (item[0].includes(q)) {
+            hits.push({ box: [item[1], item[2], item[3], item[4]] });
+          }
+        }
+        state.equipHits = hits;
+      } else if (HAS_LOCAL_API) {
+        const res = await fetch(`/api/page_search?source=hydro&page=${spec.base_hydro_page}&q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        state.equipHits = data.hits || [];
+      }
+
+      state.equipIdx = 0;
+      if (state.equipHits.length > 0) {
+        el('equipCount').textContent = `1/${state.equipHits.length}`;
+        el('equipNextBtn').disabled = false;
+        renderVectorMarkupSvg();
+        zoomToNormBox(state.equipHits[0].box, 0.08);
+      } else {
+        el('equipCount').textContent = '0';
+        el('equipNextBtn').disabled = true;
+        renderVectorMarkupSvg();
+      }
+    }
+
+    async function handleExportSheet() {
+      if (!state.matchedPages.length || !state.target) return;
+      const btn = el('exportBtn');
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang xuất...';
+      try {
+        if (HAS_LOCAL_API) {
+          const res = await fetch('/api/export_pdf', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: `${state.target.tpFilter || state.target.code}_${state.mode}`,
+              mode: state.mode,
+              show_all: false,
+              pages: state.matchedPages,
+            }),
+          });
+          if (res.ok) {
+            const blob = await res.blob();
+            window.open(URL.createObjectURL(blob), '_blank');
+            return;
+          }
+        }
+        // Static GitHub Pages high-res composite PNG export (clean base P&ID + SVG vector markup!)
+        const img = el('pidImage');
+        const svg = el('markupSvg');
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+
+        const cloneSvg = svg.cloneNode(true);
+        cloneSvg.querySelectorAll('.locator-halo').forEach(n => n.remove());
+        cloneSvg.setAttribute('width', String(canvas.width));
+        cloneSvg.setAttribute('height', String(canvas.height));
+        const svgXml = new XMLSerializer().serializeToString(cloneSvg);
+        const svgBlob = new Blob([svgXml], { type: 'image/svg+xml;charset=utf-8' });
+        const svgUrl = URL.createObjectURL(svgBlob);
+
+        await new Promise((resolve) => {
+          const overImg = new Image();
+          overImg.onload = () => {
+            ctx.drawImage(overImg, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(svgUrl);
+            resolve();
+          };
+          overImg.onerror = resolve;
+          overImg.src = svgUrl;
+        });
+
+        const spec = state.matchedPages[state.activePageIdx];
+        const a = document.createElement('a');
+        a.download = `${state.target.tpFilter || state.target.code}_${spec.dwg}_${state.mode}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+      }
+    }
+
+    function bindEvents() {
+      const input = el('searchInput');
+      const dd = el('searchDropdown');
+      let ddIdx = -1;
+      let currentMatches = [];
+
+      function updateDropdown() {
+        const q = input.value.trim().toUpperCase();
+        el('clearSearchBtn').style.display = q ? 'inline-flex' : 'none';
+        if (!q) {
+          dd.classList.remove('open');
+          return;
+        }
+        const scored = [];
+        for (const item of searchPool) {
+          const codeU = item.code.toUpperCase();
+          if (codeU === q) scored.push([0, item]);
+          else if (codeU.startsWith(q)) scored.push([1, item]);
+          else if (codeU.includes(q)) scored.push([2, item]);
+          else if (item.searchStr.includes(q)) scored.push([3, item]);
+        }
+        scored.sort((a, b) => a[0] - b[0] || a[1].code.localeCompare(b[1].code));
+        currentMatches = scored.slice(0, 40).map(s => s[1]);
+        ddIdx = currentMatches.length ? 0 : -1;
+
+        if (!currentMatches.length) {
+          dd.innerHTML = `<div style="padding:13px;color:#94a3b8;font-size:13px;">Không tìm thấy mã phù hợp với "${input.value}"</div>`;
+          dd.classList.add('open');
+          return;
+        }
+
+        dd.innerHTML = currentMatches.map((m, i) => `
+          <div class="dd-item ${i === 0 ? 'active' : ''}" data-idx="${i}">
+            <span class="dd-swatch" style="background:${m.hex}"></span>
+            <span class="dd-badge ${m.type === 'tp' ? 'tp' : m.type === 'subsys' ? 'sub' : 'dwg'}">
+              ${m.type === 'tp' ? 'Hydrotest' : m.type === 'subsys' ? 'Subsystem' : 'Bản vẽ'}
+            </span>
+            <div class="dd-main">
+              <div class="dd-code">${m.code}</div>
+              <div class="dd-meta">${m.meta}</div>
+            </div>
+          </div>
+        `).join('');
+        dd.classList.add('open');
+
+        dd.querySelectorAll('.dd-item').forEach(node => {
+          node.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const m = currentMatches[Number(node.dataset.idx)];
+            if (m) { selectTarget(m.type, m.code); input.blur(); }
+          });
+          node.addEventListener('touchstart', () => {
+            const m = currentMatches[Number(node.dataset.idx)];
+            if (m) { selectTarget(m.type, m.code); input.blur(); }
+          }, { passive: true });
+        });
+      }
+
+      input.addEventListener('input', updateDropdown);
+      input.addEventListener('focus', () => { if (input.value.trim()) updateDropdown(); });
+      input.addEventListener('keydown', (e) => {
+        if (!dd.classList.contains('open') || !currentMatches.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          ddIdx = (ddIdx + 1) % currentMatches.length;
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          ddIdx = (ddIdx - 1 + currentMatches.length) % currentMatches.length;
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const chosen = currentMatches[Math.max(0, ddIdx)];
+          if (chosen) { selectTarget(chosen.type, chosen.code); input.blur(); }
+          return;
+        } else if (e.key === 'Escape') {
+          dd.classList.remove('open');
+          return;
+        }
+        dd.querySelectorAll('.dd-item').forEach((n, i) => n.classList.toggle('active', i === ddIdx));
+        dd.querySelector('.dd-item.active')?.scrollIntoView({ block: 'nearest' });
+      });
+
+      document.addEventListener('mousedown', (e) => {
+        if (!e.target.closest('.search-wrap')) dd.classList.remove('open');
+      });
+
+      el('clearSearchBtn').onclick = clearTarget;
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.onclick = () => setMode(btn.dataset.mode, true);
+      });
+
+      document.querySelectorAll('.dir-tab').forEach(tab => {
+        tab.onclick = () => {
+          state.dirTab = tab.dataset.dir;
+          document.querySelectorAll('.dir-tab').forEach(t => t.classList.toggle('active', t === tab));
+          renderSidebarDirectory();
+        };
+      });
+
+      el('locatorToggle').onchange = (e) => {
+        state.showLocator = e.target.checked;
+        renderVectorMarkupSvg();
+      };
+
+      el('prevPageBtn').onclick = () => loadMatchedPage(state.activePageIdx - 1, true);
+      el('nextPageBtn').onclick = () => loadMatchedPage(state.activePageIdx + 1, true);
+      el('fitPageBtn').onclick = fitPageToViewport;
+      el('focusMarkupBtn').onclick = zoomToActiveHighlight;
+      el('zoomInBtn').onclick = () => zoomAroundCenter(1.28);
+      el('zoomOutBtn').onclick = () => zoomAroundCenter(1 / 1.28);
+      el('exportBtn').onclick = handleExportSheet;
+
+      let eqTimer = null;
+      el('equipInput').addEventListener('input', () => {
+        clearTimeout(eqTimer);
+        eqTimer = setTimeout(runEquipSearch, 180);
+      });
+      el('equipInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && state.equipHits.length > 0) {
+          e.preventDefault();
+          state.equipIdx = (state.equipIdx + 1) % state.equipHits.length;
+          el('equipCount').textContent = `${state.equipIdx + 1}/${state.equipHits.length}`;
+          renderVectorMarkupSvg();
+          zoomToNormBox(state.equipHits[state.equipIdx].box, 0.08);
+        }
+      });
+      el('equipNextBtn').onclick = () => {
+        if (!state.equipHits.length) return;
+        state.equipIdx = (state.equipIdx + 1) % state.equipHits.length;
+        el('equipCount').textContent = `${state.equipIdx + 1}/${state.equipHits.length}`;
+        renderVectorMarkupSvg();
+        zoomToNormBox(state.equipHits[state.equipIdx].box, 0.08);
+      };
+
+      const img = el('pidImage');
+      img.onload = () => {
+        el('loadingPill').classList.remove('show');
+        state.imgW = img.naturalWidth || 4172;
+        state.imgH = img.naturalHeight || 2947;
+        el('stage').style.width = `${state.imgW}px`;
+        el('stage').style.height = `${state.imgH}px`;
+        el('stage').style.display = 'block';
+        renderVectorMarkupSvg();
+
+        if (state.pendingFocusBox) {
+          zoomToNormBox(state.pendingFocusBox, 0.13);
+          state.pendingFocusBox = null;
+        } else {
+          fitPageToViewport();
+        }
+      };
+
+      // ==================== MOUSE & MULTI-TOUCH PAN / PINCH ZOOM ====================
+      const vp = el('viewport');
+      let dragging = false, startX = 0, startY = 0, origPanX = 0, origPanY = 0;
+
+      vp.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || !state.imgW || e.target.closest('.drawing-hud, .mobile-fab-bar')) return;
+        dragging = true;
+        vp.classList.add('dragging');
+        startX = e.clientX;
+        startY = e.clientY;
+        origPanX = state.panX;
+        origPanY = state.panY;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        state.panX = origPanX + (e.clientX - startX);
+        state.panY = origPanY + (e.clientY - startY);
+        applyTransform();
+      });
+      window.addEventListener('mouseup', () => {
+        dragging = false;
+        vp.classList.remove('dragging');
+      });
+
+      vp.addEventListener('wheel', (e) => {
+        if (!state.imgW) return;
+        e.preventDefault();
+        const rect = vp.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        const newZoom = Math.max(0.08, Math.min(7.5, state.zoom * factor));
+        const sc = newZoom / state.zoom;
+        state.panX = mx - (mx - state.panX) * sc;
+        state.panY = my - (my - state.panY) * sc;
+        state.zoom = newZoom;
+        applyTransform();
+      }, { passive: false });
+
+      // Touch gestures (1-finger pan + 2-finger pinch zoom + double-tap zoom)
+      let touchMode = null;
+      let pinchDist0 = 0, pinchZoom0 = 1, pinchMidX = 0, pinchMidY = 0, pinchPanX0 = 0, pinchPanY0 = 0;
+      let lastTapTime = 0;
+
+      vp.addEventListener('touchstart', (e) => {
+        if (!state.imgW || e.target.closest('.drawing-hud, .mobile-fab-bar')) return;
+        if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - lastTapTime < 280) {
+            // Double tap -> zoom toward tap point
+            const rect = vp.getBoundingClientRect();
+            const mx = e.touches[0].clientX - rect.left;
+            const my = e.touches[0].clientY - rect.top;
+            const newZoom = state.zoom < 1.3 ? state.zoom * 1.85 : Math.min(vp.clientWidth / state.imgW, vp.clientHeight / state.imgH);
+            const sc = newZoom / state.zoom;
+            state.panX = mx - (mx - state.panX) * sc;
+            state.panY = my - (my - state.panY) * sc;
+            state.zoom = newZoom;
+            applyTransform();
+            lastTapTime = 0;
+            return;
+          }
+          lastTapTime = now;
+          touchMode = 'pan';
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          origPanX = state.panX;
+          origPanY = state.panY;
+        } else if (e.touches.length === 2) {
+          touchMode = 'pinch';
+          const rect = vp.getBoundingClientRect();
+          const t0 = e.touches[0], t1 = e.touches[1];
+          pinchDist0 = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+          pinchZoom0 = state.zoom;
+          pinchMidX = (t0.clientX + t1.clientX) / 2 - rect.left;
+          pinchMidY = (t0.clientY + t1.clientY) / 2 - rect.top;
+          pinchPanX0 = state.panX;
+          pinchPanY0 = state.panY;
+        }
+      }, { passive: true });
+
+      vp.addEventListener('touchmove', (e) => {
+        if (!touchMode) return;
+        e.preventDefault();
+        if (touchMode === 'pan' && e.touches.length === 1) {
+          state.panX = origPanX + (e.touches[0].clientX - startX);
+          state.panY = origPanY + (e.touches[0].clientY - startY);
+          applyTransform();
+        } else if (touchMode === 'pinch' && e.touches.length === 2) {
+          const t0 = e.touches[0], t1 = e.touches[1];
+          const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+          if (pinchDist0 > 10) {
+            const newZoom = Math.max(0.08, Math.min(7.5, pinchZoom0 * (dist / pinchDist0)));
+            const sc = newZoom / pinchZoom0;
+            state.panX = pinchMidX - (pinchMidX - pinchPanX0) * sc;
+            state.panY = pinchMidY - (pinchMidY - pinchPanY0) * sc;
+            state.zoom = newZoom;
+            applyTransform();
+          }
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0) touchMode = null;
+        else if (e.touches.length === 1) {
+          touchMode = 'pan';
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          origPanX = state.panX;
+          origPanY = state.panY;
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          input.focus();
+          input.select();
+          return;
+        }
+        if (document.activeElement.tagName === 'INPUT') return;
+        if (e.key === '/') { e.preventDefault(); input.focus(); }
+        else if (e.key === 'ArrowLeft') { if (!el('prevPageBtn').disabled) loadMatchedPage(state.activePageIdx - 1, true); }
+        else if (e.key === 'ArrowRight') { if (!el('nextPageBtn').disabled) loadMatchedPage(state.activePageIdx + 1, true); }
+        else if (e.key.toLowerCase() === 'f') { zoomToActiveHighlight(); }
+        else if (e.key === '0') { fitPageToViewport(); }
+        else if (e.key === '1') { setMode('hydro', true); }
+        else if (e.key === '2') { setMode('subsys', true); }
+        else if (e.key === '3') { setMode('both', true); }
+      });
+    }
+
+    function zoomAroundCenter(factor) {
+      if (!state.imgW) return;
+      const vp = el('viewport');
+      const mx = vp.clientWidth / 2;
+      const my = vp.clientHeight / 2;
+      const newZoom = Math.max(0.08, Math.min(7.5, state.zoom * factor));
+      const sc = newZoom / state.zoom;
+      state.panX = mx - (mx - state.panX) * sc;
+      state.panY = my - (my - state.panY) * sc;
+      state.zoom = newZoom;
+      applyTransform();
+    }
+
+    init();
+  </script>
+</body>
+</html>
