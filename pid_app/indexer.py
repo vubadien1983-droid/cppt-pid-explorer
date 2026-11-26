@@ -329,6 +329,11 @@ def parse_page_annotations(page):
         r_disp.normalize()
         r = (float(r_disp.x0), float(r_disp.y0), float(r_disp.x1), float(r_disp.y1))
 
+        # Source PDF errata fix: on PQ-CPPT-PRO-PID-MPC-00248-01 (Hydrotest p.148), FreeText 'TP-CPPT-54-02-DF-001-V'
+        # was accidentally rotated vertically across both DF-54007-B1 and DF-54008-B1. Place horizontally snug along 3"-DF-54008-B1.
+        if atype == "FreeText" and content == "TP-CPPT-54-02-DF-001-V" and (r[3] - r[1]) > 2.0 * max(1.0, r[2] - r[0]):
+            r = (1881.89, 1202.0, 2031.09, 1219.5)
+
         line_subs, rect_subs, st_dashes, st_width = extract_true_ap_geometry(doc, page, a)
         if st_dashes and not dashes:
             dashes = st_dashes
