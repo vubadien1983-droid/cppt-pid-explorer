@@ -346,141 +346,36 @@
       position: relative;
     }
 
-    /* SIDEBAR */
-    .sidebar {
-      width: 360px;
-      background: var(--bg-panel);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-      z-index: 40;
-      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .sidebar-header {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(6, 10, 18, 0.65);
-    }
-    .sidebar-title-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .sidebar-title {
-      font-size: 13.5px;
-      font-weight: 800;
-      color: #f1f5f9;
-    }
-    .sidebar-badge {
+    /* SHEET SELECTOR & ZONE PILLS IN TOOLBAR */
+    .sheet-select {
+      background: #152138;
+      border: 1px solid var(--border-strong);
+      color: #f8fafc;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.32);
-      padding: 2px 9px;
-      border-radius: 999px;
-    }
-    .sidebar-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 4px;
-      line-height: 1.45;
-    }
-    .dir-tabs {
-      display: flex;
-      gap: 6px;
-      margin-top: 10px;
-    }
-    .dir-tab {
-      flex: 1;
-      background: #17233b;
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      padding: 7px;
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 700;
-      border-radius: 7px;
+      outline: none;
+      max-width: 460px;
       cursor: pointer;
-      transition: all 0.14s;
     }
-    .dir-tab.active {
-      background: #243759;
-      color: #fff;
-      border-color: var(--accent);
-    }
-    .page-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .page-card {
-      background: #152136;
-      border: 1.5px solid rgba(148, 163, 184, 0.18);
-      border-radius: 11px;
-      padding: 11px 13px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .page-card:hover {
-      background: #1d2d4a;
-      border-color: rgba(148, 163, 184, 0.42);
-      transform: translateY(-1px);
-    }
-    .page-card.active {
-      background: linear-gradient(135deg, #17345b 0%, #152847 100%);
-      border-color: var(--accent);
-      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.28);
-    }
-    .pc-top {
-      display: flex;
-      justify-content: space-between;
+    .sheet-select:focus { border-color: var(--accent); }
+    .sheet-select:disabled { opacity: 0.45; cursor: not-allowed; }
+    .toolbar-zones {
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-    }
-    .pc-dwg {
-      font-family: var(--font-mono);
-      font-weight: 700;
-      font-size: 13px;
-      color: #fff;
-    }
-    .pc-idx {
-      font-size: 11.5px;
-      font-weight: 700;
-      color: #7dd3fc;
-      background: rgba(56, 189, 248, 0.16);
-      padding: 2px 8px;
-      border-radius: 5px;
-      font-family: var(--font-mono);
-    }
-    .pc-title {
-      font-size: 12px;
-      color: #cbd5e1;
-      margin-top: 4px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .pc-badges {
-      display: flex;
+      gap: 4px;
       flex-wrap: wrap;
-      gap: 5px;
-      margin-top: 8px;
     }
     .pbadge {
       font-size: 11px;
-      padding: 2px 7px;
+      padding: 3px 7px;
       border-radius: 5px;
       font-weight: 600;
+      cursor: pointer;
     }
-    .pbadge.h { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.34); }
-    .pbadge.s { background: rgba(249, 115, 22, 0.16); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.34); }
     .pbadge.z {
       background: rgba(56, 189, 248, 0.15);
       color: #bae6fd;
@@ -488,6 +383,12 @@
       font-family: var(--font-mono);
     }
     .pbadge.z:hover { background: #0284c7; color: #fff; }
+    .orig-src-group {
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+    .orig-src-group.show { display: inline-flex; }
 
     /* ==================== VIEWER AREA ==================== */
     .viewer-area {
@@ -687,43 +588,6 @@
       stroke-width: 3.5px;
     }
 
-    /* FLOATING HUD LEGEND ON DRAWING */
-    .drawing-hud {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      background: rgba(14, 22, 40, 0.92);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border-strong);
-      border-radius: 11px;
-      padding: 10px 14px;
-      display: none;
-      flex-direction: column;
-      gap: 6px;
-      max-width: 440px;
-      z-index: 25;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.5);
-      pointer-events: auto;
-    }
-    .drawing-hud.show { display: flex; }
-    .hud-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: #f8fafc;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .hud-sub {
-      font-size: 11.5px;
-      color: #94a3b8;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
     /* FLOATING MOBILE BOTTOM BAR */
     .mobile-fab-bar {
       position: absolute;
@@ -760,7 +624,7 @@
       border: 1px solid var(--border-strong);
       border-radius: 18px;
       padding: 32px 34px;
-      max-width: 700px;
+      max-width: 680px;
       width: 100%;
       box-shadow: 0 24px 60px rgba(0,0,0,0.55);
     }
@@ -783,7 +647,6 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 12px;
-      margin-bottom: 20px;
     }
     .stat-box {
       background: rgba(30, 41, 59, 0.72);
@@ -802,12 +665,6 @@
       color: var(--text-muted);
       margin-top: 3px;
       font-weight: 600;
-    }
-    .quick-examples {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 9px;
-      justify-content: center;
     }
 
     /* LOADING PILL */
@@ -829,16 +686,6 @@
     }
     .loading-pill.show { display: block; }
 
-    /* MOBILE DRAWER BACKDROP */
-    .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.6);
-      z-index: 38;
-      display: none;
-    }
-    .drawer-backdrop.open { display: block; }
-
     /* ==================== RESPONSIVE MOBILE LAYOUT ==================== */
     @media (max-width: 920px) {
       .topbar { padding: 8px 10px; gap: 8px; }
@@ -848,19 +695,8 @@
       .mode-btn { flex: 1; justify-content: center; padding: 7px 6px; font-size: 12px; }
       .mobile-only { display: inline-flex; }
       .desktop-only { display: none !important; }
-
-      .sidebar {
-        position: fixed;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        width: min(88vw, 350px);
-        transform: translateX(-102%);
-        box-shadow: 12px 0 40px rgba(0,0,0,0.75);
-      }
-      .sidebar.open { transform: translateX(0); }
       .mobile-fab-bar.active { display: flex; }
-      .vt-title { display: none; }
+      .sheet-select { max-width: 220px; }
       .equip-box-wrap input { width: 115px; }
       .empty-card { padding: 22px 16px; }
       .empty-card h2 { font-size: 18px; }
@@ -897,11 +733,8 @@
     </div>
 
     <div class="top-actions">
-      <button id="subsysIntroBtn" class="btn intro-btn" onclick="openSubsysIntroduction()" title="Open full-screen Process Engineering & Equipment Dossier for this Subsystem in a new tab">
+      <button id="subsysIntroBtn" class="btn intro-btn" disabled onclick="openSubsysIntroduction()" title="Open full-screen Process Engineering & Equipment Dossier for the selected Subsystem in a new tab">
         📘 <span>Subsys Introduction</span>
-      </button>
-      <button id="mobileDrawerBtn" class="btn mobile-only" onclick="toggleMobileDrawer()">
-        📑 <span id="mobilePageCount">Directory</span>
       </button>
       <button id="exportBtn" class="btn primary" disabled title="Export or print the currently filtered P&ID sheet">
         📥 <span class="desktop-only">Export Sheet</span>
@@ -912,34 +745,18 @@
   <!-- SUB-FILTER CHIP BAR -->
   <div id="subBar" class="subbar"></div>
 
-  <!-- MAIN WORKSPACE -->
+  <!-- MAIN WORKSPACE (FULL-WIDTH VIEWER, NO LEFT POP-UP / SIDEBAR) -->
   <div class="workspace">
-    <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleMobileDrawer(false)"></div>
-
-    <!-- LEFT SIDEBAR -->
-    <aside id="sidebar" class="sidebar">
-      <div class="sidebar-header">
-        <div class="sidebar-title-row">
-          <span id="sidebarHeading" class="sidebar-title">System Directory</span>
-          <span id="sidebarCount" class="sidebar-badge">—</span>
-        </div>
-        <div id="sidebarSub" class="sidebar-sub">Select or search a code to filter only the P&amp;ID sheets containing it.</div>
-        <div id="dirTabs" class="dir-tabs">
-          <button class="dir-tab active" data-dir="subsys">Subsystems (167)</button>
-          <button class="dir-tab" data-dir="tp">Hydrotest TP (1118)</button>
-        </div>
-      </div>
-      <div id="pageList" class="page-list"></div>
-    </aside>
-
     <!-- MAIN VIEWER -->
     <main class="viewer-area">
       <div class="viewer-toolbar">
         <div class="vt-info">
-          <button id="prevPageBtn" class="icon-btn desktop-only" disabled title="Previous matched drawing (←)">◀</button>
-          <button id="nextPageBtn" class="icon-btn desktop-only" disabled title="Next matched drawing (→)">▶</button>
-          <span id="vtDrawing" class="vt-dwg">—</span>
-          <span id="vtTitle" class="vt-title"></span>
+          <button id="prevPageBtn" class="icon-btn" disabled title="Previous matched drawing (←)">◀</button>
+          <select id="sheetSelect" class="sheet-select" disabled title="Select matched P&ID drawing sheet">
+            <option value="">No P&amp;ID sheet selected — Search a Subsystem or Hydrotest Package above</option>
+          </select>
+          <button id="nextPageBtn" class="icon-btn" disabled title="Next matched drawing (→)">▶</button>
+          <div id="toolbarZones" class="toolbar-zones"></div>
         </div>
 
         <div class="vt-controls">
@@ -953,6 +770,11 @@
           <button id="crossCheckOrigBtn" class="icon-btn" disabled onclick="toggleCrossCheckOriginal()" title="Toggle in-place between Selective Highlight and the 100% Untouched Original Marked-Up PDF Page (Shortcut: O)">
             👁️ <span id="crossCheckOrigLabel">Cross-Check Original</span>
           </button>
+
+          <div id="origSrcGroup" class="orig-src-group">
+            <button id="origHydroSrcBtn" class="icon-btn" style="height:28px;padding:0 8px;font-size:11.5px;" onclick="toggleCrossCheckOriginal(true, 'hydro')">Orig Hydro</button>
+            <button id="origSubsysSrcBtn" class="icon-btn" style="height:28px;padding:0 8px;font-size:11.5px;" onclick="toggleCrossCheckOriginal(true, 'subsys')">Orig Subsys</button>
+          </div>
 
           <button id="openOrigTabBtn" class="icon-btn" disabled onclick="openOriginalInNewTab()" title="Open the full original marked-up P&ID sheet in a new browser tab for side-by-side cross-checking">
             ↗ <span class="desktop-only">Open Original Sheet</span>
@@ -974,12 +796,6 @@
       <div id="viewport" class="canvas-viewport">
         <div id="loadingPill" class="loading-pill">Loading high-resolution P&amp;ID sheet...</div>
 
-        <!-- FLOATING HUD ON DRAWING -->
-        <div id="drawingHud" class="drawing-hud">
-          <div id="hudTitle" class="hud-title"></div>
-          <div id="hudSub" class="hud-sub"></div>
-        </div>
-
         <!-- FLOATING MOBILE BOTTOM NAV -->
         <div id="mobileFabBar" class="mobile-fab-bar">
           <button class="icon-btn" onclick="loadMatchedPage(state.activePageIdx - 1, true)">◀</button>
@@ -987,7 +803,6 @@
           <button class="icon-btn" onclick="loadMatchedPage(state.activePageIdx + 1, true)">▶</button>
           <button class="icon-btn" onclick="toggleCrossCheckOriginal()">👁️ Orig</button>
           <button class="icon-btn" onclick="zoomToActiveHighlight()">🎯 Zoom</button>
-          <button class="icon-btn" onclick="toggleMobileDrawer(true)">📑 Sheets</button>
         </div>
 
         <!-- WELCOME EMPTY STATE -->
@@ -995,9 +810,8 @@
           <div class="empty-card">
             <h2>CPPT Offshore P&amp;ID Subsystem &amp; Hydrotest Explorer</h2>
             <p>
-              Search any <b>Hydrotest Package (`TP-...`)</b> or <b>Process Subsystem (`CPPT-...`)</b> to open
-              <b>only the relevant P&amp;ID drawings</b> and <b>isolate only the searched markup &amp; boundary flags</b>
-              on the true P&amp;ID base drawing. Use <b>Cross-Check Original</b> anytime to verify against the raw marked-up sheet.
+              Enter any <b>Hydrotest Package (`TP-...`)</b>, <b>Process Subsystem (`CPPT-...`)</b>, or <b>Drawing Number</b>
+              in the search box above to open <b>only the relevant P&amp;ID sheets</b> and highlight <b>only the searched circuit &amp; boundary flags</b>.
             </p>
             <div class="stats-grid">
               <div class="stat-box">
@@ -1012,21 +826,6 @@
                 <div id="statTps" class="stat-num">1,118</div>
                 <div class="stat-lbl">Hydrotest Packages</div>
               </div>
-            </div>
-            <div style="font-size:12.5px;color:#94a3b8;margin-bottom:9px;font-weight:600;">Quick-select sample packages &amp; subsystems:</div>
-            <div class="quick-examples">
-              <button class="chip" onclick="selectTarget('tp', 'TP-CPPT-51-04-AU-001-V')">
-                <span class="chip-dot" style="background:#624901"></span>TP-CPPT-51-04-AU-001-V
-              </button>
-              <button class="chip" onclick="selectTarget('subsys', 'CPPT-50-05')">
-                <span class="chip-dot" style="background:#e26c40"></span>CPPT-50-05 (IA Receiver V-5001)
-              </button>
-              <button class="chip" onclick="selectTarget('subsys', 'CPPT-60-01')">
-                <span class="chip-dot" style="background:#e3e018"></span>CPPT-60-01 (GTG-A PK-6001)
-              </button>
-              <button class="chip" onclick="selectTarget('subsys', 'CPPT-10-01')">
-                <span class="chip-dot" style="background:#aec0ad"></span>CPPT-10-01 (Inlet Separator V-1001)
-              </button>
             </div>
           </div>
         </div>
@@ -1093,7 +892,6 @@
         el('statTps').textContent = INDEX.meta.unique_tps.toLocaleString();
 
         buildSearchPool();
-        renderSidebarDirectory();
         bindEvents();
         applyUrlHash();
       } finally {
@@ -1114,7 +912,8 @@
     }
 
     function openSubsysIntroduction(customCode = null) {
-      const code = customCode || getActiveSubsystemCode() || 'CPPT-50-05';
+      const code = customCode || getActiveSubsystemCode();
+      if (!code) return;
       window.open(`./subsys.html?code=${encodeURIComponent(code)}`, '_blank');
     }
 
@@ -1151,7 +950,16 @@
     }
 
     function applyUrlHash() {
-      const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const rawHash = location.hash.replace(/^#/, '');
+      // Always clean the URL bar immediately so refreshing or opening the page never gets stuck on a default subsystem
+      if (location.hash) {
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+      if (!rawHash) return;
+      const h = new URLSearchParams(rawHash);
+      // Only honor deep-link navigation when explicitly clicked from the Subsys Introduction dossier page
+      if (h.get('from') !== 'dossier') return;
+
       const m = h.get('mode');
       if (m && ['hydro', 'subsys', 'both'].includes(m)) setMode(m, false);
       if (h.get('tp') && INDEX.tps[h.get('tp')]) selectTarget('tp', h.get('tp'));
@@ -1175,15 +983,9 @@
     }
 
     function updateUrlHash() {
-      if (!state.target) {
-        history.replaceState(null, '', location.pathname);
-        return;
+      if (location.hash) {
+        history.replaceState(null, '', location.pathname + location.search);
       }
-      const p = new URLSearchParams();
-      p.set(state.target.type, state.target.code);
-      if (state.target.tpFilter) p.set('tpFilter', state.target.tpFilter);
-      p.set('mode', state.mode);
-      history.replaceState(null, '', '#' + p.toString());
     }
 
     function buildSearchPool() {
@@ -1217,20 +1019,13 @@
       }
     }
 
-    function toggleMobileDrawer(force) {
-      const sb = el('sidebar');
-      const bd = el('drawerBackdrop');
-      const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
-      sb.classList.toggle('open', open);
-      bd.classList.toggle('open', open);
-    }
-
     function selectTarget(type, code, tpFilter = null) {
       state.target = { type, code, tpFilter };
       state.crossCheckOrig = false;
       state.origSource = 'auto';
       el('crossCheckOrigBtn').classList.remove('orig-active');
       el('crossCheckOrigLabel').textContent = 'Cross-Check Original';
+      el('origSrcGroup').classList.remove('show');
       el('searchInput').value = code;
       el('clearSearchBtn').style.display = 'inline-flex';
       el('searchDropdown').classList.remove('open');
@@ -1260,24 +1055,26 @@
       state.crossCheckOrig = false;
       el('crossCheckOrigBtn').classList.remove('orig-active');
       el('crossCheckOrigLabel').textContent = 'Cross-Check Original';
+      el('origSrcGroup').classList.remove('show');
       el('searchInput').value = '';
       el('clearSearchBtn').style.display = 'none';
       el('subBar').classList.remove('visible');
       el('stage').style.display = 'none';
-      el('drawingHud').classList.remove('show');
       el('mobileFabBar').classList.remove('active');
       el('emptyState').style.display = 'flex';
       el('exportBtn').disabled = true;
       el('equipInput').disabled = true;
       el('equipInput').value = '';
       el('equipCount').textContent = '';
-      el('vtDrawing').textContent = '—';
-      el('vtTitle').textContent = '';
-      el('mobilePageCount').textContent = 'Directory';
-      if (el('subsysIntroBtn')) el('subsysIntroBtn').innerHTML = '📘 <span>Subsys Introduction</span>';
+      el('sheetSelect').innerHTML = '<option value="">No P&amp;ID sheet selected — Search a Subsystem or Hydrotest Package above</option>';
+      el('sheetSelect').disabled = true;
+      el('toolbarZones').innerHTML = '';
+      if (el('subsysIntroBtn')) {
+        el('subsysIntroBtn').disabled = true;
+        el('subsysIntroBtn').innerHTML = '📘 <span>Subsys Introduction</span>';
+      }
       updateUrlHash();
       updateToolbarButtons();
-      renderSidebarDirectory();
     }
 
     function setMode(newMode, recompute = true) {
@@ -1537,7 +1334,6 @@
       }
 
       state.matchedPages = pages;
-      el('mobilePageCount').textContent = `${pages.length} sheets`;
 
       let nextIdx = 0;
       if (!resetToFirst && preserveDwg) {
@@ -1550,7 +1346,6 @@
         loadMatchedPage(nextIdx, resetToFirst || nextIdx !== state.activePageIdx);
       } else {
         el('stage').style.display = 'none';
-        el('drawingHud').classList.remove('show');
         el('mobileFabBar').classList.remove('active');
         el('emptyState').style.display = 'flex';
         el('exportBtn').disabled = true;
@@ -1564,20 +1359,12 @@
       const activeSub = getActiveSubsystemCode();
       const topIntroBtn = el('subsysIntroBtn');
       if (topIntroBtn) {
+        topIntroBtn.disabled = !activeSub;
         topIntroBtn.innerHTML = activeSub
           ? `📘 <span>Subsys Introduction (${activeSub})</span>`
           : `📘 <span>Subsys Introduction</span>`;
       }
       if (!tgt) { bar.classList.remove('visible'); return; }
-
-      if (activeSub) {
-        const introChip = document.createElement('button');
-        introChip.className = 'chip';
-        introChip.style.cssText = 'background:linear-gradient(135deg,#7c3aed,#4f46e5);border-color:#c4b5fd;color:#fff;font-weight:700;';
-        introChip.innerHTML = `📘 Subsys Introduction (${activeSub}) ↗`;
-        introChip.onclick = () => openSubsysIntroduction(activeSub);
-        bar.appendChild(introChip);
-      }
 
       if (tgt.type === 'tp') {
         const tpObj = INDEX.tps[tgt.code];
@@ -1629,8 +1416,6 @@
           lbl.className = 'subbar-label';
           lbl.innerHTML = `Subsystem <b>${tgt.code}</b> — ${subObj.desc}`;
           bar.appendChild(lbl);
-        } else if (activeSub) {
-          bar.classList.add('visible');
         } else {
           bar.classList.remove('visible');
         }
@@ -1674,113 +1459,24 @@
     }
 
     function renderMatchedPageList() {
-      el('dirTabs').style.display = 'none';
-      const list = el('pageList');
-      list.innerHTML = '';
+      const sel = el('sheetSelect');
       const pages = state.matchedPages;
-
-      el('sidebarHeading').textContent = `Drawings with ${state.target.tpFilter || state.target.code}`;
-      el('sidebarCount').textContent = `${pages.length} sheet${pages.length === 1 ? '' : 's'}`;
-      el('sidebarSub').textContent = pages.length
-        ? 'Showing only P&ID sheets containing your search. Click any Grid Zone badge (e.g. Zone B4) to zoom directly to the label.'
-        : 'No sheets in this view mode (try switching the view mode above).';
-
-      pages.forEach((p, idx) => {
-        const card = document.createElement('div');
-        card.className = 'page-card' + (idx === state.activePageIdx ? ' active' : '');
-        card.onclick = () => {
-          loadMatchedPage(idx, true);
-          toggleMobileDrawer(false);
-        };
-
-        const swatchesHtml = (p.swatches || []).slice(0, 5)
-          .map(hex => `<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${hex};border:1px solid rgba(255,255,255,0.55);"></span>`)
-          .join('');
-
-        let badges = '';
-        if (p.hydro_page && state.mode !== 'subsys') {
-          badges += `<span class="pbadge h">Hydro: p.${p.hydro_page}/${INDEX.meta.hydro_total_pages}</span>`;
-        }
-        if (p.subsys_page && state.mode !== 'hydro') {
-          badges += `<span class="pbadge s">Subsys: p.${p.subsys_page}/${INDEX.meta.subsys_total_pages}</span>`;
-        }
-        for (const lb of (p.labelBoxes || []).slice(0, 6)) {
-          badges += `<span class="pbadge z" data-box="${lb.box.join(',')}" title="Zoom directly to label at Grid Zone ${lb.zone}">Zone ${lb.zone}</span>`;
-        }
-
-        card.innerHTML = `
-          <div class="pc-top">
-            <span class="pc-dwg">${p.dwg || 'N/A'}</span>
-            <span style="display:flex;align-items:center;gap:5px;">${swatchesHtml}<span class="pc-idx">${idx + 1}/${pages.length}</span></span>
-          </div>
-          <div class="pc-title">${p.title || 'PIPING AND INSTRUMENTATION DIAGRAM'}</div>
-          <div class="pc-badges">${badges}</div>
-        `;
-
-        card.querySelectorAll('.pbadge.z').forEach(zb => {
-          zb.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            const coords = zb.dataset.box.split(',').map(Number);
-            toggleMobileDrawer(false);
-            if (idx !== state.activePageIdx) {
-              loadMatchedPage(idx, false, coords);
-            } else {
-              zoomToNormBox(coords, 0.08);
-            }
-          });
-        });
-
-        list.appendChild(card);
-      });
-    }
-
-    function renderSidebarDirectory() {
-      el('dirTabs').style.display = 'flex';
-      el('sidebarHeading').textContent = 'Master Directory';
-      const list = el('pageList');
-      list.innerHTML = '';
-
-      if (state.dirTab === 'subsys') {
-        const subs = Object.values(INDEX.subsystems);
-        el('sidebarCount').textContent = `${subs.length} systems`;
-        el('sidebarSub').textContent = 'Select a Process Subsystem below or use the search bar above:';
-        for (const s of subs) {
-          const item = document.createElement('div');
-          item.className = 'page-card';
-          item.onclick = () => { selectTarget('subsys', s.code); toggleMobileDrawer(false); };
-          item.innerHTML = `
-            <div class="pc-top">
-              <span class="pc-dwg" style="display:flex;align-items:center;gap:8px;">
-                <span style="width:13px;height:13px;border-radius:4px;background:${s.hex};display:inline-block;border:1px solid rgba(255,255,255,0.55);"></span>
-                ${s.code}
-              </span>
-              <span class="pc-idx">${s.pages.length} Sub • ${s.tps.length} TP</span>
-            </div>
-            ${s.desc ? `<div class="pc-title">${s.desc}</div>` : ''}
-          `;
-          list.appendChild(item);
-        }
-      } else {
-        const tps = Object.values(INDEX.tps);
-        el('sidebarCount').textContent = `${tps.length} packages`;
-        el('sidebarSub').textContent = 'Showing first 150 Hydrotest Packages (use Search to find any package instantly):';
-        for (const t of tps.slice(0, 150)) {
-          const item = document.createElement('div');
-          item.className = 'page-card';
-          item.onclick = () => { selectTarget('tp', t.code); toggleMobileDrawer(false); };
-          item.innerHTML = `
-            <div class="pc-top">
-              <span class="pc-dwg" style="display:flex;align-items:center;gap:8px;">
-                <span style="width:13px;height:13px;border-radius:4px;background:${t.hex};display:inline-block;border:1px solid rgba(255,255,255,0.55);"></span>
-                ${t.code}
-              </span>
-              <span class="pc-idx">${t.pages.length} sheet(s)</span>
-            </div>
-            <div class="pc-title">Subsystem: ${t.subsys || '—'}</div>
-          `;
-          list.appendChild(item);
-        }
+      if (!pages.length) {
+        sel.innerHTML = '<option value="">No sheets in this view mode (try switching the view mode above)</option>';
+        sel.disabled = true;
+        el('toolbarZones').innerHTML = '';
+        return;
       }
+      sel.disabled = false;
+      sel.innerHTML = pages.map((p, idx) => {
+        const pageRefs = [
+          p.hydro_page && state.mode !== 'subsys' ? `Hydro p.${p.hydro_page}/${INDEX.meta.hydro_total_pages}` : '',
+          p.subsys_page && state.mode !== 'hydro' ? `Subsys p.${p.subsys_page}/${INDEX.meta.subsys_total_pages}` : '',
+        ].filter(Boolean).join(' • ');
+        const titleTxt = p.title ? ` — ${p.title}` : '';
+        return `<option value="${idx}">Sheet ${idx + 1}/${pages.length}: ${p.dwg || 'N/A'} (${pageRefs})${titleTxt}</option>`;
+      }).join('');
+      sel.value = String(state.activePageIdx);
     }
 
     function loadMatchedPage(idx, autoFocus = true, customFocusBox = null, preserveZoomPan = false) {
@@ -1791,23 +1487,52 @@
         el('equipCount').textContent = '';
       }
 
-      document.querySelectorAll('.page-card').forEach((c, i) => {
-        c.classList.toggle('active', i === idx);
-      });
+      const sel = el('sheetSelect');
+      if (sel && !sel.disabled) sel.value = String(idx);
 
       const spec = state.matchedPages[idx];
       el('emptyState').style.display = 'none';
       el('exportBtn').disabled = false;
       el('equipInput').disabled = false;
-      el('vtDrawing').textContent = spec.dwg || '';
-      const pageNote = [
-        spec.hydro_page ? `Hydro p.${spec.hydro_page}` : '',
-        spec.subsys_page ? `Subsys p.${spec.subsys_page}` : '',
-      ].filter(Boolean).join(' • ');
-      el('vtTitle').textContent = `${pageNote}${spec.title ? ' — ' + spec.title : ''}`;
       el('mobilePageIndicator').textContent = `${idx + 1}/${state.matchedPages.length}`;
+
+      // Render clickable Grid Zone badges in the top viewer toolbar
+      const zWrap = el('toolbarZones');
+      zWrap.innerHTML = (spec.labelBoxes || []).slice(0, 6).map(lb =>
+        `<span class="pbadge z" data-box="${lb.box.join(',')}" title="Zoom directly to label at Grid Zone ${lb.zone}">Zone ${lb.zone}</span>`
+      ).join('');
+      zWrap.querySelectorAll('.pbadge.z').forEach(zb => {
+        zb.onclick = () => {
+          const coords = zb.dataset.box.split(',').map(Number);
+          zoomToNormBox(coords, 0.08);
+        };
+      });
+
+      // Update Orig Hydro / Orig Subsys source switcher buttons when Cross-Check Original is active
+      const origGroup = el('origSrcGroup');
+      const hasBothOrig = Boolean(state.crossCheckOrig && spec.hydro_page && spec.subsys_page);
+      origGroup.classList.toggle('show', hasBothOrig);
+      if (hasBothOrig) {
+        const curSrc = state.origSource !== 'auto' ? state.origSource : (state.mode === 'subsys' && spec.subsys_page ? 'subsys' : 'hydro');
+        const hBtn = el('origHydroSrcBtn');
+        const sBtn = el('origSubsysSrcBtn');
+        hBtn.textContent = `Orig Hydro p.${spec.hydro_page}`;
+        sBtn.textContent = `Orig Subsys p.${spec.subsys_page}`;
+        hBtn.classList.toggle('orig-active', curSrc === 'hydro');
+        sBtn.classList.toggle('orig-active', curSrc === 'subsys');
+      }
+
+      // Ensure Subsys Introduction button reflects the active sheet's subsystem
+      const activeSub = getActiveSubsystemCode();
+      const topIntroBtn = el('subsysIntroBtn');
+      if (topIntroBtn) {
+        topIntroBtn.disabled = !activeSub;
+        topIntroBtn.innerHTML = activeSub
+          ? `📘 <span>Subsys Introduction (${activeSub})</span>`
+          : `📘 <span>Subsys Introduction</span>`;
+      }
+
       updateToolbarButtons();
-      updateDrawingHud(spec);
 
       state.preserveTransformOnLoad = preserveZoomPan;
       state.pendingFocusBox = preserveZoomPan ? null : (customFocusBox || (autoFocus ? spec.focusBox : null));
@@ -1830,48 +1555,6 @@
           : `Loading Clean Base P&ID (${spec.dwg})...`;
         el('loadingPill').classList.add('show');
         img.src = targetUrl;
-      }
-    }
-
-    function updateDrawingHud(spec) {
-      const hud = el('drawingHud');
-      if (!spec || !state.target) {
-        hud.classList.remove('show');
-        return;
-      }
-      hud.classList.add('show');
-      const code = state.target.tpFilter || state.target.code;
-      const modeNames = {
-        hydro: 'Mode: Hydrotest Only',
-        subsys: 'Mode: Subsystem Only',
-        both: 'Mode: Both (Hydrotest & Subsystem)',
-      };
-      const sw = (spec.swatches || ['#38bdf8'])[0];
-      const subCode = getActiveSubsystemCode();
-      const introBtnHtml = subCode
-        ? `<button class="chip" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border-color:#c4b5fd;color:#fff;font-weight:700;padding:2px 9px;margin-left:auto;" onclick="openSubsysIntroduction('${subCode}')" title="Open full-screen Process Dossier for ${subCode}">📘 Subsys Introduction (${subCode}) ↗</button>`
-        : '';
-
-      el('hudTitle').innerHTML = `
-        <span style="width:13px;height:13px;border-radius:3px;background:${sw};display:inline-block;border:1.5px solid #fff;flex-shrink:0;"></span>
-        <span>${code}</span>
-        <span style="font-size:11px;color:#38bdf8;font-family:var(--font-mono);">(${state.activePageIdx + 1}/${state.matchedPages.length})</span>
-        ${introBtnHtml}
-      `;
-
-      const zonesTxt = spec.zones?.length ? ` • Grid Zones: ${spec.zones.join(', ')}` : '';
-      if (state.crossCheckOrig) {
-        const hasBothOrig = Boolean(spec.hydro_page && spec.subsys_page);
-        const curSrc = state.origSource !== 'auto' ? state.origSource : (state.mode === 'subsys' && spec.subsys_page ? 'subsys' : 'hydro');
-        const switcherHtml = hasBothOrig ? `
-          <span style="display:inline-flex;gap:4px;margin-left:4px;">
-            <button class="chip ${curSrc === 'hydro' ? 'active' : ''}" style="padding:1px 7px;font-size:10.5px;" onclick="toggleCrossCheckOriginal(true, 'hydro')">Orig Hydro p.${spec.hydro_page}</button>
-            <button class="chip ${curSrc === 'subsys' ? 'active' : ''}" style="padding:1px 7px;font-size:10.5px;" onclick="toggleCrossCheckOriginal(true, 'subsys')">Orig Subsys p.${spec.subsys_page}</button>
-          </span>
-        ` : '';
-        el('hudSub').innerHTML = `<span style="color:#fbbf24;font-weight:700;">👁️ CROSS-CHECKING ORIGINAL PDF MARKUP</span> ${switcherHtml}`;
-      } else {
-        el('hudSub').textContent = `${modeNames[state.mode]}${zonesTxt}`;
       }
     }
 
@@ -2355,13 +2038,10 @@
         btn.onclick = () => setMode(btn.dataset.mode, true);
       });
 
-      document.querySelectorAll('.dir-tab').forEach(tab => {
-        tab.onclick = () => {
-          state.dirTab = tab.dataset.dir;
-          document.querySelectorAll('.dir-tab').forEach(t => t.classList.toggle('active', t === tab));
-          renderSidebarDirectory();
-        };
-      });
+      el('sheetSelect').onchange = (e) => {
+        const idx = Number(e.target.value);
+        if (!Number.isNaN(idx)) loadMatchedPage(idx, true);
+      };
 
       el('locatorToggle').onchange = (e) => {
         state.showLocator = e.target.checked;
