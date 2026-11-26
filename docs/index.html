@@ -524,10 +524,11 @@
       position: absolute;
       top: 0;
       left: 0;
+      width: 2384px;
+      height: 1684px;
       transform-origin: 0 0;
       background: #ffffff;
       box-shadow: 0 18px 60px rgba(0, 0, 0, 0.75);
-      will-change: transform;
     }
     #pidImage {
       display: block;
@@ -543,25 +544,25 @@
       height: 100%;
       overflow: visible;
       pointer-events: none;
+      mix-blend-mode: multiply;
     }
 
-    /* SVG MARKUP STYLES */
+    /* SVG MARKUP STYLES — TRANSLUCENT HIGHLIGHTER SO UNDERLYING P&ID TEXT & SYMBOLS STAY 100% CLEAR */
     .pipe-corridor {
       fill: none;
       stroke-linecap: round;
       stroke-linejoin: round;
-      stroke-opacity: 0.34;
-      mix-blend-mode: multiply;
+      stroke-opacity: 0.28;
     }
     .pipe-line {
       fill: none;
       stroke-linecap: round;
       stroke-linejoin: round;
-      mix-blend-mode: multiply;
+      stroke-opacity: 0.58;
     }
     .spade-poly {
-      fill-opacity: 0.88;
-      stroke-width: 1.6;
+      fill-opacity: 0.85;
+      stroke-width: 1.5;
       stroke-linejoin: round;
       stroke-linecap: round;
     }
@@ -688,18 +689,35 @@
 
     /* ==================== RESPONSIVE MOBILE LAYOUT ==================== */
     @media (max-width: 920px) {
-      .topbar { padding: 8px 10px; gap: 8px; }
-      .brand-subtitle, .kbd-hint { display: none; }
-      .search-wrap { order: 3; min-width: 100%; max-width: 100%; }
-      .mode-switcher { order: 4; width: 100%; justify-content: space-between; }
-      .mode-btn { flex: 1; justify-content: center; padding: 7px 6px; font-size: 12px; }
+      .topbar { padding: 6px 8px; gap: 6px; }
+      .brand > div:not(.brand-logo), .brand-subtitle, .kbd-hint { display: none; }
+      .brand-logo { width: 34px; height: 34px; font-size: 11.5px; }
+      .search-wrap { order: 0; flex: 1; min-width: 120px; max-width: none; }
+      .search-box { height: 36px; padding: 0 9px; }
+      #searchInput { font-size: 13px; }
+      .top-actions { margin-left: 0; gap: 5px; }
+      .btn { height: 36px; padding: 0 9px; font-size: 12px; }
+      .mode-switcher { order: 4; width: 100%; justify-content: space-between; padding: 2px; }
+      .mode-btn { flex: 1; justify-content: center; padding: 5px 4px; font-size: 11.5px; }
+      .subbar.visible { padding: 4px 8px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
+      .viewer-toolbar { min-height: 36px; padding: 4px 8px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
+      .vt-info { width: 100%; flex-wrap: nowrap; gap: 5px; }
+      .vt-controls { display: none; }
+      .toolbar-zones { flex-wrap: nowrap; }
       .mobile-only { display: inline-flex; }
       .desktop-only { display: none !important; }
-      .mobile-fab-bar.active { display: flex; }
-      .sheet-select { max-width: 220px; }
-      .equip-box-wrap input { width: 115px; }
-      .empty-card { padding: 22px 16px; }
-      .empty-card h2 { font-size: 18px; }
+      .mobile-fab-bar.active {
+        display: flex;
+        bottom: 10px;
+        max-width: 96vw;
+        overflow-x: auto;
+        padding: 5px 8px;
+        gap: 5px;
+      }
+      .mobile-fab-bar .icon-btn { height: 30px; padding: 0 8px; font-size: 11.5px; }
+      .sheet-select { flex: 1; max-width: none; min-width: 140px; height: 28px; font-size: 11.5px; padding: 0 6px; }
+      .empty-card { padding: 20px 15px; }
+      .empty-card h2 { font-size: 17.5px; }
     }
   </style>
 </head>
@@ -736,8 +754,8 @@
       <button id="subsysIntroBtn" class="btn intro-btn" disabled onclick="openSubsysIntroduction()" title="Open full-screen Process Engineering & Equipment Dossier for the selected Subsystem in a new tab">
         📘 <span>Subsys Introduction</span>
       </button>
-      <button id="exportBtn" class="btn primary" disabled title="Export or print the currently filtered P&ID sheet">
-        📥 <span class="desktop-only">Export Sheet</span>
+      <button id="exportBtn" class="btn primary desktop-only" disabled title="Export or print the currently filtered P&ID sheet">
+        📥 <span>Export Sheet</span>
       </button>
     </div>
   </header>
@@ -780,9 +798,14 @@
             ↗ <span class="desktop-only">Open Original Sheet</span>
           </button>
 
+          <label class="toggle-pill" title="Show or hide text label boxes on the drawing so underlying P&ID symbols stay visible">
+            <input type="checkbox" id="labelsToggle" checked />
+            <span>Labels</span>
+          </label>
+
           <label class="toggle-pill" title="Show pulsing locator halo around searched label boxes">
             <input type="checkbox" id="locatorToggle" checked />
-            <span>Label Halo</span>
+            <span>Halo</span>
           </label>
 
           <button id="focusMarkupBtn" class="icon-btn" disabled title="Zoom to highlighted markup region (Shortcut: F)">🎯 Focus Markup</button>
@@ -798,11 +821,12 @@
 
         <!-- FLOATING MOBILE BOTTOM NAV -->
         <div id="mobileFabBar" class="mobile-fab-bar">
-          <button class="icon-btn" onclick="loadMatchedPage(state.activePageIdx - 1, true)">◀</button>
-          <span id="mobilePageIndicator" style="font-size:12px;font-weight:700;font-family:var(--font-mono);color:#f8fafc;padding:0 4px;">1/1</span>
-          <button class="icon-btn" onclick="loadMatchedPage(state.activePageIdx + 1, true)">▶</button>
-          <button class="icon-btn" onclick="toggleCrossCheckOriginal()">👁️ Orig</button>
-          <button class="icon-btn" onclick="zoomToActiveHighlight()">🎯 Zoom</button>
+          <button class="icon-btn" onclick="zoomToActiveHighlight(true)" title="Zoom to readable P&ID detail / circuit">🎯 Detail</button>
+          <button class="icon-btn" onclick="fitPageToViewport()" title="Fit entire P&ID sheet">⛶ Fit</button>
+          <button id="mobLabelBtn" class="icon-btn" onclick="toggleLabels()" title="Show/hide label boxes to read P&ID behind labels">🏷️ Label</button>
+          <button id="mobCleanBtn" class="icon-btn" onclick="toggleCleanPid()" title="Temporarily hide markup to inspect raw P&ID lines">✨ Clean</button>
+          <button id="mobOrigBtn" class="icon-btn" onclick="toggleCrossCheckOriginal()" title="Cross-check Original Marked-Up PDF">👁️ Orig</button>
+          <button class="icon-btn" onclick="openOriginalInNewTab()" title="Open Original Sheet in new tab">↗ Full</button>
         </div>
 
         <!-- WELCOME EMPTY STATE -->
@@ -832,7 +856,7 @@
 
         <!-- DRAWING STAGE: CLEAN BASE IMAGE + VECTOR SVG OVERLAY -->
         <div id="stage" class="stage" style="display:none;">
-          <img id="pidImage" alt="P&ID Base Sheet" crossorigin="anonymous" />
+          <img id="pidImage" alt="P&ID Base Sheet" />
           <svg id="markupSvg" viewBox="0 0 2384 1684" preserveAspectRatio="none"></svg>
         </div>
       </div>
@@ -853,16 +877,18 @@
       mode: 'both',          // 'hydro' | 'subsys' | 'both'
       matchedPages: [],
       activePageIdx: 0,
-      showLocator: true,
+      showLabels: true,
+      showLocator: window.innerWidth >= 920,
+      cleanPidPeek: false,
+      mobileDetailToggle: true,
       crossCheckOrig: false, // false = Selective Vector Highlight; true = 100% Untouched Original Marked-Up Sheet
       origSource: 'auto',    // 'auto' | 'hydro' | 'subsys'
-      dirTab: 'subsys',
-      // Viewport transform
+      // Viewport transform (in 2384 x 1684 logical P&ID space)
       zoom: 1,
       panX: 0,
       panY: 0,
-      imgW: 4172,
-      imgH: 2947,
+      imgW: SVG_W,
+      imgH: SVG_H,
       loadedImgUrl: null,
       preserveTransformOnLoad: false,
       pendingFocusBox: null,
@@ -1484,6 +1510,9 @@
       state.activePageIdx = idx;
       if (!preserveZoomPan) {
         state.equipHits = [];
+        state.cleanPidPeek = false;
+        state.mobileDetailToggle = true;
+        if (el('mobCleanBtn')) el('mobCleanBtn').classList.remove('orig-active');
         el('equipCount').textContent = '';
       }
 
@@ -1494,7 +1523,9 @@
       el('emptyState').style.display = 'none';
       el('exportBtn').disabled = false;
       el('equipInput').disabled = false;
-      el('mobilePageIndicator').textContent = `${idx + 1}/${state.matchedPages.length}`;
+      if (el('mobilePageIndicator')) {
+        el('mobilePageIndicator').textContent = `${idx + 1}/${state.matchedPages.length}`;
+      }
 
       // Render clickable Grid Zone badges in the top viewer toolbar
       const zWrap = el('toolbarZones');
@@ -1680,15 +1711,29 @@
       parent.appendChild(txtEl);
     }
 
+    function toggleLabels(forceVal = null) {
+      state.showLabels = typeof forceVal === 'boolean' ? forceVal : !state.showLabels;
+      if (el('labelsToggle')) el('labelsToggle').checked = state.showLabels;
+      if (el('mobLabelBtn')) el('mobLabelBtn').classList.toggle('orig-active', !state.showLabels);
+      renderVectorMarkupSvg();
+    }
+
+    function toggleCleanPid(forceVal = null) {
+      state.cleanPidPeek = typeof forceVal === 'boolean' ? forceVal : !state.cleanPidPeek;
+      if (el('mobCleanBtn')) el('mobCleanBtn').classList.toggle('orig-active', state.cleanPidPeek);
+      renderVectorMarkupSvg();
+    }
+
     function renderVectorMarkupSvg() {
       const svg = el('markupSvg');
       svg.innerHTML = '';
       const spec = state.matchedPages[state.activePageIdx];
       if (!spec) return;
 
-      // When Cross-Checking the Original Marked-Up Sheet, do not double-draw vector pipes on top of the original image;
-      // only draw the optional pulsing Label Halo and Equipment Search highlights!
-      if (!state.crossCheckOrig) {
+      if (el('mobOrigBtn')) el('mobOrigBtn').classList.toggle('orig-active', state.crossCheckOrig);
+
+      // When Cross-Checking Original Sheet or Peeking Clean P&ID, do not draw vector pipes on top of the image
+      if (!state.crossCheckOrig && !state.cleanPidPeek) {
         const spData = spec.subsys_page ? INDEX.subsys_pages[String(spec.subsys_page)] : null;
         const hpData = spec.hydro_page ? INDEX.hydro_pages[String(spec.hydro_page)] : null;
         const occupiedBoxes = [];
@@ -1704,12 +1749,12 @@
                 svg,
                 g,
                 isCorridor ? 'pipe-corridor' : 'pipe-line',
-                isCorridor ? 13.0 : 5.2,
+                isCorridor ? 11.5 : 4.5,
                 sdata.hex
               );
             }
             for (const lm of (sdata.limits || [])) {
-              appendGeomNode(svg, lm, 'spade-poly', 2.0, '#ef4444');
+              appendGeomNode(svg, lm, 'spade-poly', 1.8, '#ef4444');
             }
           }
         }
@@ -1720,41 +1765,43 @@
             const tdata = hpData.tps?.[tpCode];
             if (!tdata) continue;
             for (const g of (tdata.polys || [])) {
-              appendGeomNode(svg, g, 'pipe-line', 4.8);
+              appendGeomNode(svg, g, 'pipe-line', 4.2);
             }
           }
           for (const tpCode of spec.tps) {
             const tdata = hpData.tps?.[tpCode];
             if (!tdata) continue;
             for (const lm of (tdata.limits || [])) {
-              appendGeomNode(svg, lm, 'spade-poly', 1.6);
+              appendGeomNode(svg, lm, 'spade-poly', 1.5);
             }
           }
         }
 
-        // 3) LABELS LAYER
-        if (state.mode !== 'subsys' && hpData && spec.tps.length) {
-          for (const tpCode of spec.tps) {
-            const tdata = hpData.tps?.[tpCode];
-            if (!tdata) continue;
-            for (const lb of (tdata.labels || [])) {
-              appendLabelBox(svg, lb, tpCode, '#ef4444', '#dc2626', 'rgba(255, 255, 255, 0.94)', occupiedBoxes);
+        // 3) LABELS LAYER (can be toggled on/off so underlying P&ID symbols are never obstructed)
+        if (state.showLabels) {
+          if (state.mode !== 'subsys' && hpData && spec.tps.length) {
+            for (const tpCode of spec.tps) {
+              const tdata = hpData.tps?.[tpCode];
+              if (!tdata) continue;
+              for (const lb of (tdata.labels || [])) {
+                appendLabelBox(svg, lb, tpCode, '#ef4444', '#dc2626', 'rgba(255, 255, 255, 0.85)', occupiedBoxes);
+              }
             }
           }
-        }
-        if (state.mode !== 'hydro' && spData && spec.subsystems.length) {
-          for (const subCode of spec.subsystems) {
-            const sdata = spData.subsystems?.[subCode];
-            if (!sdata) continue;
-            for (const lb of (sdata.labels || [])) {
-              appendLabelBox(svg, lb, subCode, '#dc2626', '#111827', 'rgba(255, 255, 255, 0.94)', occupiedBoxes);
+          if (state.mode !== 'hydro' && spData && spec.subsystems.length) {
+            for (const subCode of spec.subsystems) {
+              const sdata = spData.subsystems?.[subCode];
+              if (!sdata) continue;
+              for (const lb of (sdata.labels || [])) {
+                appendLabelBox(svg, lb, subCode, '#dc2626', '#111827', 'rgba(255, 255, 255, 0.85)', occupiedBoxes);
+              }
             }
           }
         }
       }
 
       // 4) PULSING LOCATOR HALOS AROUND SEARCHED LABELS
-      if (state.showLocator) {
+      if (state.showLocator && !state.cleanPidPeek) {
         for (const lb of (spec.labelBoxes || [])) {
           const [x0, y0, x1, y1] = lb.box;
           const pad = 7;
@@ -1797,14 +1844,14 @@
     }
 
     function applyTransform() {
-      el('stage').style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoom})`;
+      el('stage').style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
       el('zoomReadout').textContent = `${Math.round(state.zoom * 100)}%`;
     }
 
     function fitPageToViewport() {
       if (!state.imgW || !state.imgH) return;
       const vp = el('viewport');
-      const pad = window.innerWidth < 920 ? 12 : 28;
+      const pad = window.innerWidth < 920 ? 6 : 24;
       const vw = vp.clientWidth - pad * 2;
       const vh = vp.clientHeight - pad * 2;
       state.zoom = Math.max(0.08, Math.min(vw / state.imgW, vh / state.imgH));
@@ -1813,7 +1860,7 @@
       applyTransform();
     }
 
-    function zoomToNormBox(box, padFrac = 0.13) {
+    function zoomToNormBox(box, padFrac = 0.12, allowMobileDetailBoost = true) {
       if (!box || !state.imgW || !state.imgH) {
         fitPageToViewport();
         return;
@@ -1821,27 +1868,49 @@
       const vp = el('viewport');
       const vw = vp.clientWidth;
       const vh = vp.clientHeight;
+      const isMobile = window.innerWidth < 920;
+
       const bx0 = Math.max(0, box[0] - padFrac);
       const by0 = Math.max(0, box[1] - padFrac);
       const bx1 = Math.min(1, box[2] + padFrac);
       const by1 = Math.min(1, box[3] + padFrac);
 
-      const pxW = Math.max(140, (bx1 - bx0) * state.imgW);
-      const pxH = Math.max(100, (by1 - by0) * state.imgH);
+      const pxW = Math.max(120, (bx1 - bx0) * state.imgW);
+      const pxH = Math.max(90, (by1 - by0) * state.imgH);
       const minZ = Math.min(vw / state.imgW, vh / state.imgH);
-      const maxZ = window.innerWidth < 920 ? 1.85 : 2.3;
-      state.zoom = Math.max(minZ, Math.min(maxZ, Math.min((vw * 0.88) / pxW, (vh * 0.86) / pxH)));
+      const maxZ = isMobile ? 2.4 : 2.8;
+      let targetZoom = Math.max(minZ, Math.min(maxZ, Math.min((vw * 0.92) / pxW, (vh * 0.88) / pxH)));
 
-      const cx = ((box[0] + box[2]) / 2) * state.imgW;
-      const cy = ((box[1] + box[3]) / 2) * state.imgH;
+      let cx = ((box[0] + box[2]) / 2) * state.imgW;
+      let cy = ((box[1] + box[3]) / 2) * state.imgH;
+
+      // On mobile screens, fitting a full A1-wide subsystem circuit shrinks zoom to ~0.16x where P&ID text/valves are 1.5px tall (invisible).
+      // Boost initial mobile focus to a readable P&ID engineering scale (~0.85x) centered on the primary label or circuit center!
+      if (isMobile && allowMobileDetailBoost && targetZoom < 0.72) {
+        targetZoom = Math.max(0.82, Math.min(1.15, (vh * 0.48) / Math.min(state.imgH * 0.45, pxH)));
+        const spec = state.matchedPages[state.activePageIdx];
+        if (spec?.labelBoxes?.length) {
+          const lb = spec.labelBoxes[0].box;
+          cx = ((lb[0] + lb[2]) / 2) * state.imgW;
+          cy = ((lb[1] + lb[3]) / 2) * state.imgH;
+        }
+      }
+
+      state.zoom = targetZoom;
       state.panX = vw / 2 - cx * state.zoom;
       state.panY = vh / 2 - cy * state.zoom;
       applyTransform();
     }
 
-    function zoomToActiveHighlight() {
+    function zoomToActiveHighlight(cycleOnMobile = false) {
       const spec = state.matchedPages[state.activePageIdx];
-      if (spec) zoomToNormBox(spec.focusBox, 0.12);
+      if (!spec) return;
+      if (cycleOnMobile && window.innerWidth < 920) {
+        state.mobileDetailToggle = !state.mobileDetailToggle;
+        zoomToNormBox(spec.focusBox, 0.08, state.mobileDetailToggle);
+      } else {
+        zoomToNormBox(spec.focusBox, 0.10, true);
+      }
     }
 
     async function runEquipSearch() {
@@ -2043,6 +2112,12 @@
         if (!Number.isNaN(idx)) loadMatchedPage(idx, true);
       };
 
+      if (el('labelsToggle')) {
+        el('labelsToggle').checked = state.showLabels;
+        el('labelsToggle').onchange = (e) => toggleLabels(e.target.checked);
+      }
+
+      el('locatorToggle').checked = state.showLocator;
       el('locatorToggle').onchange = (e) => {
         state.showLocator = e.target.checked;
         renderVectorMarkupSvg();
@@ -2051,7 +2126,7 @@
       el('prevPageBtn').onclick = () => loadMatchedPage(state.activePageIdx - 1, true);
       el('nextPageBtn').onclick = () => loadMatchedPage(state.activePageIdx + 1, true);
       el('fitPageBtn').onclick = fitPageToViewport;
-      el('focusMarkupBtn').onclick = zoomToActiveHighlight;
+      el('focusMarkupBtn').onclick = () => zoomToActiveHighlight(false);
       el('zoomInBtn').onclick = () => zoomAroundCenter(1.28);
       el('zoomOutBtn').onclick = () => zoomAroundCenter(1 / 1.28);
       el('exportBtn').onclick = handleExportSheet;
@@ -2081,23 +2156,19 @@
       const img = el('pidImage');
       img.onload = () => {
         el('loadingPill').classList.remove('show');
-        const oldW = state.imgW;
-        const oldH = state.imgH;
-        state.imgW = img.naturalWidth || 4172;
-        state.imgH = img.naturalHeight || 2947;
-        el('stage').style.width = `${state.imgW}px`;
-        el('stage').style.height = `${state.imgH}px`;
+        // Keep stage strictly in 2384 x 1684 logical P&ID space (under 4096px mobile GPU texture limit)
+        state.imgW = SVG_W;
+        state.imgH = SVG_H;
+        el('stage').style.width = `${SVG_W}px`;
+        el('stage').style.height = `${SVG_H}px`;
         el('stage').style.display = 'block';
         renderVectorMarkupSvg();
 
-        if (state.preserveTransformOnLoad && oldW > 0) {
-          // Adjust zoom proportionally if switching between 1.75x base and 1.5x original image so view stays locked on exact same spot!
-          const ratio = oldW / state.imgW;
-          state.zoom *= ratio;
+        if (state.preserveTransformOnLoad) {
           state.preserveTransformOnLoad = false;
           applyTransform();
         } else if (state.pendingFocusBox) {
-          zoomToNormBox(state.pendingFocusBox, 0.13);
+          zoomToNormBox(state.pendingFocusBox, 0.12, true);
           state.pendingFocusBox = null;
         } else {
           fitPageToViewport();
