@@ -1330,7 +1330,7 @@
       el('loadingPill').textContent = 'Loading P&ID database...';
       el('loadingPill').classList.add('show');
       try {
-        let res = await fetch('./data/pid_index.json');
+        let res = await fetch('./data/pid_index.json?v=5');
         if (!res.ok) {
           res = await fetch('/api/index');
           HAS_LOCAL_API = true;
@@ -1341,7 +1341,7 @@
 
         fetch('/api/index', { method: 'HEAD' }).then(r => { if (r.ok) HAS_LOCAL_API = true; }).catch(() => {});
         fetch('./data/page_tags.json').then(r => r.ok ? r.json() : null).then(d => { PAGE_TAGS = d; }).catch(() => {});
-        fetch('./data/subsys_flow.json?v=4').then(r => r.ok ? r.json() : null).then(d => {
+        fetch('./data/subsys_flow.json?v=5').then(r => r.ok ? r.json() : null).then(d => {
           FLOW_DATA = d;
           if (state.matchedPages.length) renderVectorMarkupSvg();
         }).catch(() => {});

@@ -1093,6 +1093,20 @@ def build_index():
         items = parse_page_annotations(p)
         matched = match_subsystem_page(items, w, h, stamp_dict)
 
+        # Source PDF errata backfill: on PQ-CPPT-PRO-PID-MPC-00249-01, the two gooseneck atmospheric vents
+        # above SPFN-5403 (4"-AV-44002-B1) and SPFN-5404 (2"-AV-44003-B1) were colored in Hydrotest TP-CPPT-54-05-AV-001-V
+        # but omitted above the SPFN boxes in the 2Jul26 Subsystem PDF.
+        if dwg == "PQ-CPPT-PRO-PID-MPC-00249-01" and "CPPT-54-05" in matched:
+            goosenecks = [
+                [(1927.4, 893.9), (1927.4, 843.8), (1934.0, 835.8), (1944.8, 834.0), (1954.8, 837.5), (1959.3, 845.5), (1959.3, 854.0)],
+                [(2015.3, 893.9), (2015.3, 843.8), (2022.0, 835.8), (2032.3, 834.0), (2042.5, 837.5), (2047.5, 845.5), (2047.5, 854.0)],
+            ]
+            for gn in goosenecks:
+                matched["CPPT-54-05"]["polys"].append({
+                    "t": "poly",
+                    "pts": [[round(px / 2384.0, 4), round(py / 1684.0, 4)] for px, py in gn],
+                })
+
         subsys_pages[str(pno)] = {
             "page": pno,
             "dwg": dwg,
