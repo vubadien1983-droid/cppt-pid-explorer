@@ -116,12 +116,43 @@
       transition: all 0.15s;
       white-space: nowrap;
     }
-    .btn:hover { background: #22355b; border-color: var(--accent); color: #fff; }
+    .btn:hover:not(:disabled) { background: #22355b; border-color: var(--accent); color: #fff; }
+    .btn:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+    }
     .btn.primary {
       background: linear-gradient(135deg, #0284c7, #2563eb);
       border-color: #38bdf8;
       color: #fff;
       box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+    }
+    .nav-history-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #101a2e;
+      border: 1px solid var(--border-strong);
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .nav-btn {
+      height: 36px;
+      padding: 0 13px;
+      font-size: 13.5px;
+      border-radius: 8px;
+      background: #182744;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .nav-btn:not(:disabled) {
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+    }
+    .nav-btn .nav-code-hint {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #7dd3fc;
+      font-weight: 700;
     }
 
     /* FULL-WIDTH CONTAINER (100% VIEWPORT WIDTH) */
@@ -480,6 +511,10 @@
       .eq-grid { grid-template-columns: 1fr; }
       .hero-code { font-size: 26px; }
       .hero-title { font-size: 19px; }
+      .nav-history-group { width: 100%; justify-content: space-between; }
+      .nav-btn { flex: 1; justify-content: center; }
+      .top-actions { width: 100%; justify-content: stretch; }
+      .top-actions .btn { flex: 1; justify-content: center; padding: 0 10px; font-size: 13px; }
     }
     @media print {
       body { background: #fff; color: #000; font-size: 13pt; }
@@ -498,7 +533,7 @@
 
   <!-- TOP STICKY BAR -->
   <header class="topbar">
-    <a href="./index.html" class="brand" title="Back to P&ID Markup Explorer">
+    <a href="./index.html" target="_blank" rel="noopener" class="brand" title="Open P&ID Markup Explorer in new tab">
       <div class="brand-icon">📘</div>
       <div>
         <div id="headerMainLabel">SYSTEM &amp; SUBSYS INTRODUCTION</div>
@@ -506,12 +541,21 @@
       </div>
     </a>
 
+    <div class="nav-history-group" role="navigation" aria-label="Dossier History Navigation">
+      <button id="navBackBtn" class="btn nav-btn" disabled onclick="goHistory(-1)" title="Go back to previous viewed System/Subsystem (Alt + ←)">
+        ◀ <span id="navBackLabel">Back</span>
+      </button>
+      <button id="navFwdBtn" class="btn nav-btn" disabled onclick="goHistory(1)" title="Go forward to next viewed System/Subsystem (Alt + →)">
+        <span id="navFwdLabel">Forward</span> ▶
+      </button>
+    </div>
+
     <div class="subsys-select-wrap">
       <select id="subsysSelect" title="Select System (XXXX-YY) or Subsystem (XXXX-YY-ZZ) to inspect full process engineering dossier"></select>
     </div>
 
     <div class="top-actions">
-      <a id="openPidBtn" href="./index.html" class="btn primary">
+      <a id="openPidBtn" href="./index.html" target="_blank" rel="noopener" class="btn primary">
         🗺️ Open Highlighted P&amp;ID Drawing
       </a>
       <button class="btn" onclick="window.print()">
@@ -693,6 +737,10 @@
   <script>
     let DOSSIERS = null;
     let SYS_DOSSIERS = null;
+    const STORAGE_KEY = 'cppt_intro_nav_history_v1';
+    let navStack = []; // [{ kind: 'system'|'subsys', code: string, scrollY: number }]
+    let navIdx = -1;
+    let suppressPopState = false;
     const el = (id) => document.getElementById(id);
 
     function formatMd(str) {
@@ -700,6 +748,63 @@
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
         .replace(/`([^`]+)`/g, '<code>$1</code>');
+    }
+
+    function persistNavHistory() {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ navStack, navIdx }));
+      } catch (_) {}
+    }
+
+    function updateHistoryButtons() {
+      const backBtn = el('navBackBtn');
+      const fwdBtn = el('navFwdBtn');
+      const backLbl = el('navBackLabel');
+      const fwdLbl = el('navFwdLabel');
+      if (!backBtn || !fwdBtn) return;
+
+      const prev = navIdx > 0 ? navStack[navIdx - 1] : null;
+      const next = (navIdx >= 0 && navIdx < navStack.length - 1) ? navStack[navIdx + 1] : null;
+
+      backBtn.disabled = !prev;
+      if (prev) {
+        const dPrev = prev.kind === 'system' ? SYS_DOSSIERS[prev.code] : DOSSIERS[prev.code];
+        backLbl.innerHTML = `Back <span class="nav-code-hint">(${prev.code})</span>`;
+        backBtn.title = `Back to ${prev.kind === 'system' ? 'SYSTEM' : 'SUBSYS'} ${prev.code}${dPrev?.desc ? ' — ' + dPrev.desc : ''} (Alt + ←)`;
+      } else {
+        backLbl.textContent = 'Back';
+        backBtn.title = 'No previous viewed item in history';
+      }
+
+      fwdBtn.disabled = !next;
+      if (next) {
+        const dNext = next.kind === 'system' ? SYS_DOSSIERS[next.code] : DOSSIERS[next.code];
+        fwdLbl.innerHTML = `Forward <span class="nav-code-hint">(${next.code})</span>`;
+        fwdBtn.title = `Forward to ${next.kind === 'system' ? 'SYSTEM' : 'SUBSYS'} ${next.code}${dNext?.desc ? ' — ' + dNext.desc : ''} (Alt + →)`;
+      } else {
+        fwdLbl.textContent = 'Forward';
+        fwdBtn.title = 'No forward item in history';
+      }
+    }
+
+    function syncUrlAndSelect(kind, code, pushBrowserHistory = false) {
+      const sel = el('subsysSelect');
+      const url = new URL(location.href);
+      if (kind === 'system') {
+        url.searchParams.delete('code');
+        url.searchParams.set('sys', code);
+        if (sel) sel.value = `sys:${code}`;
+      } else {
+        url.searchParams.delete('sys');
+        url.searchParams.set('code', code);
+        if (sel) sel.value = `sub:${code}`;
+      }
+      const stObj = { navIdx, kind, code };
+      if (pushBrowserHistory) {
+        history.pushState(stObj, '', url.toString());
+      } else {
+        history.replaceState(stObj, '', url.toString());
+      }
     }
 
     async function init() {
@@ -736,37 +841,131 @@
       const wantSys = (params.get('sys') || hashParams.get('sys') || '').toUpperCase();
       const wantSub = (params.get('code') || hashParams.get('code') || '').toUpperCase();
 
+      let initKind = 'subsys';
+      let initCode = (wantSub && DOSSIERS[wantSub]) ? wantSub : (DOSSIERS['CPPT-50-05'] ? 'CPPT-50-05' : subCodes[0]);
       if (wantSys && SYS_DOSSIERS[wantSys]) {
-        sel.value = `sys:${wantSys}`;
-        renderDossier('system', wantSys);
-      } else {
-        const initialSub = (wantSub && DOSSIERS[wantSub]) ? wantSub : (DOSSIERS['CPPT-50-05'] ? 'CPPT-50-05' : subCodes[0]);
-        sel.value = `sub:${initialSub}`;
-        renderDossier('subsys', initialSub);
+        initKind = 'system';
+        initCode = wantSys;
       }
+
+      // Restore session history if it exists in this tab, appending or positioning on initial item
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && Array.isArray(saved.navStack) && saved.navStack.length > 0) {
+          navStack = saved.navStack.filter(it =>
+            (it.kind === 'system' && SYS_DOSSIERS[it.code]) || (it.kind === 'subsys' && DOSSIERS[it.code])
+          );
+          navIdx = Math.min(Math.max(0, saved.navIdx || 0), navStack.length - 1);
+        }
+      } catch (_) {}
+
+      const curEntry = navStack[navIdx];
+      if (!curEntry) {
+        navStack = [{ kind: initKind, code: initCode, scrollY: 0 }];
+        navIdx = 0;
+      } else if (curEntry.kind !== initKind || curEntry.code !== initCode) {
+        navStack = navStack.slice(0, navIdx + 1);
+        navStack.push({ kind: initKind, code: initCode, scrollY: 0 });
+        navIdx = navStack.length - 1;
+      }
+
+      syncUrlAndSelect(initKind, initCode, false);
+      persistNavHistory();
+      renderDossier(initKind, initCode);
+      updateHistoryButtons();
 
       sel.onchange = () => {
         const [prefix, nextCode] = sel.value.split(':');
         const kind = prefix === 'sys' ? 'system' : 'subsys';
         navigateToDossier(kind, nextCode);
       };
+
+      window.addEventListener('popstate', (ev) => {
+        if (suppressPopState) return;
+        if (ev.state && typeof ev.state.navIdx === 'number' && navStack[ev.state.navIdx]) {
+          if (navStack[navIdx]) navStack[navIdx].scrollY = window.scrollY;
+          navIdx = ev.state.navIdx;
+          const target = navStack[navIdx];
+          syncUrlAndSelect(target.kind, target.code, false);
+          persistNavHistory();
+          renderDossier(target.kind, target.code);
+          updateHistoryButtons();
+          requestAnimationFrame(() => window.scrollTo({ top: target.scrollY || 0, behavior: 'instant' }));
+          return;
+        }
+        const p = new URLSearchParams(location.search);
+        const pSys = (p.get('sys') || '').toUpperCase();
+        const pSub = (p.get('code') || '').toUpperCase();
+        const wantK = (pSys && SYS_DOSSIERS[pSys]) ? 'system' : ((pSub && DOSSIERS[pSub]) ? 'subsys' : null);
+        const wantC = wantK === 'system' ? pSys : pSub;
+        if (wantK && wantC) {
+          const existingIdx = navStack.findIndex(it => it.kind === wantK && it.code === wantC);
+          if (existingIdx >= 0) {
+            if (navStack[navIdx]) navStack[navIdx].scrollY = window.scrollY;
+            navIdx = existingIdx;
+            const target = navStack[navIdx];
+            syncUrlAndSelect(target.kind, target.code, false);
+            persistNavHistory();
+            renderDossier(target.kind, target.code);
+            updateHistoryButtons();
+            requestAnimationFrame(() => window.scrollTo({ top: target.scrollY || 0, behavior: 'instant' }));
+          } else {
+            navigateToDossier(wantK, wantC, true);
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goHistory(-1);
+        } else if (e.altKey && e.key === 'ArrowRight') {
+          e.preventDefault();
+          goHistory(1);
+        }
+      });
     }
 
-    function navigateToDossier(kind, code) {
-      const sel = el('subsysSelect');
-      const url = new URL(location.href);
-      if (kind === 'system') {
-        url.searchParams.delete('code');
-        url.searchParams.set('sys', code);
-        sel.value = `sys:${code}`;
-      } else {
-        url.searchParams.delete('sys');
-        url.searchParams.set('code', code);
-        sel.value = `sub:${code}`;
+    function navigateToDossier(kind, code, fromPopState = false) {
+      const cur = navStack[navIdx];
+      if (cur && cur.kind === kind && cur.code === code) return;
+
+      if (cur) {
+        cur.scrollY = window.scrollY;
       }
-      history.replaceState(null, '', url.toString());
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navStack = navStack.slice(0, navIdx + 1);
+      navStack.push({ kind, code, scrollY: 0 });
+      navIdx = navStack.length - 1;
+
+      syncUrlAndSelect(kind, code, !fromPopState);
+      persistNavHistory();
       renderDossier(kind, code);
+      updateHistoryButtons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goHistory(delta) {
+      const targetIdx = navIdx + delta;
+      if (targetIdx < 0 || targetIdx >= navStack.length) return;
+      if (navStack[navIdx]) {
+        navStack[navIdx].scrollY = window.scrollY;
+      }
+      navIdx = targetIdx;
+      const target = navStack[navIdx];
+      suppressPopState = true;
+      syncUrlAndSelect(target.kind, target.code, false);
+      persistNavHistory();
+      renderDossier(target.kind, target.code);
+      updateHistoryButtons();
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: target.scrollY || 0, behavior: 'instant' });
+        suppressPopState = false;
+      });
+    }
+
+    function subsysInlineLink(sc) {
+      if (!sc || !DOSSIERS[sc]) return sc || '—';
+      return `<a href="javascript:void(0)" onclick="navigateToDossier('subsys', '${sc}')" style="color:#6ee7b7;text-decoration:underline;text-underline-offset:3px;" title="Open Subsystem ${sc} Dossier">${sc}</a>`;
     }
 
     function pidLink(code, opts = {}) {
@@ -858,7 +1057,7 @@
                     <td style="white-space:nowrap;">
                       <div style="display:inline-flex;gap:8px;">
                         <button class="btn" style="height:32px;padding:0 11px;font-size:12.5px;" onclick="navigateToDossier('subsys', '${sd.code}')">📘 Dossier</button>
-                        <a class="btn primary" style="height:32px;padding:0 11px;font-size:12.5px;" href="${pidLink(d.code, { isSystem: true, subFilter: sd.code, mode: 'both' })}">🗺️ P&amp;ID</a>
+                        <a class="btn primary" style="height:32px;padding:0 11px;font-size:12.5px;" target="_blank" rel="noopener" href="${pidLink(d.code, { isSystem: true, subFilter: sd.code, mode: 'both' })}">🗺️ P&amp;ID</a>
                       </div>
                     </td>
                   </tr>
@@ -923,12 +1122,13 @@
             <div class="eq-top">
               <span class="eq-tag">${e.tag}</span>
               <a class="btn" style="height:34px;padding:0 13px;font-size:13px;"
+                 target="_blank" rel="noopener"
                  href="${pidLink(d.code, { isSystem: isSys, dwg: e.dwg, eq: e.tag })}">
                 🎯 Locate on P&amp;ID (${e.dwg})
               </a>
             </div>
             <div class="eq-name">${e.name || 'Process Equipment'}</div>
-            ${isSys && e.subsystems?.length ? `<div style="font-size:13px;color:#6ee7b7;font-family:var(--font-mono);">Subsystem: ${e.subsystems.join(', ')}</div>` : ''}
+            ${isSys && e.subsystems?.length ? `<div style="font-size:13px;color:#6ee7b7;font-family:var(--font-mono);">Subsystem: ${e.subsystems.map(subsysInlineLink).join(', ')}</div>` : ''}
             ${e.specs && e.specs.length ? `
               <ul class="eq-specs">
                 ${e.specs.map(s => `<li>• ${s}</li>`).join('')}
@@ -959,7 +1159,7 @@
           ${g.list.length ? `
             <div class="tag-cloud">
               ${g.list.map(v => `
-                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { isSystem: isSys, dwg: v.dwg, eq: v.tag })}" title="Locate on Drawing ${v.dwg}${v.subsys ? ' (' + v.subsys + ')' : ''}">
+                <a class="tag-pill ${g.cls}" target="_blank" rel="noopener" href="${pidLink(d.code, { isSystem: isSys, dwg: v.dwg, eq: v.tag })}" title="Locate on Drawing ${v.dwg}${v.subsys ? ' (' + v.subsys + ')' : ''}">
                   <span>${v.tag}</span>
                   ${v.note ? `<span class="sub-note">[${v.note}]</span>` : (isSys && v.subsys ? `<span class="sub-note">[${v.subsys}]</span>` : '')}
                 </a>
@@ -983,7 +1183,7 @@
           ${g.list.length ? `
             <div class="tag-cloud">
               ${g.list.map(it => `
-                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { isSystem: isSys, dwg: it.dwg, eq: it.tag })}" title="Locate on Drawing ${it.dwg}${it.subsys ? ' (' + it.subsys + ')' : ''}">
+                <a class="tag-pill ${g.cls}" target="_blank" rel="noopener" href="${pidLink(d.code, { isSystem: isSys, dwg: it.dwg, eq: it.tag })}" title="Locate on Drawing ${it.dwg}${it.subsys ? ' (' + it.subsys + ')' : ''}">
                   <span>${it.tag}</span>
                   ${it.note ? `<span class="sub-note">[${it.note}]</span>` : (isSys && it.subsys ? `<span class="sub-note">[${it.subsys}]</span>` : '')}
                 </a>
@@ -1011,12 +1211,12 @@
               <tbody>
                 ${d.lines.map(ln => `
                   <tr>
-                    <td class="mono"><a href="${pidLink(d.code, { isSystem: isSys, dwg: ln.dwg, eq: ln.line_no })}" style="color:#38bdf8;text-decoration:none;">${ln.line_no}</a></td>
-                    ${isSys ? `<td class="mono" style="color:#6ee7b7;">${ln.subsys || '—'}</td>` : ''}
+                    <td class="mono"><a target="_blank" rel="noopener" href="${pidLink(d.code, { isSystem: isSys, dwg: ln.dwg, eq: ln.line_no })}" style="color:#38bdf8;text-decoration:none;">${ln.line_no}</a></td>
+                    ${isSys ? `<td class="mono" style="color:#6ee7b7;">${subsysInlineLink(ln.subsys)}</td>` : ''}
                     <td class="mono">${ln.size}</td>
                     <td><span class="mono" style="color:#fb923c;">${ln.fluid_code}</span> — ${ln.fluid_name}</td>
                     <td class="mono">${ln.spec_class}</td>
-                    <td class="mono"><a href="${pidLink(d.code, { isSystem: isSys, dwg: ln.dwg })}" style="color:#94a3b8;">${ln.dwg}</a></td>
+                    <td class="mono"><a target="_blank" rel="noopener" href="${pidLink(d.code, { isSystem: isSys, dwg: ln.dwg })}" style="color:#94a3b8;">${ln.dwg}</a></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1043,9 +1243,9 @@
             <tbody>
               ${d.drawings.map(dw => `
                 <tr>
-                  <td class="mono"><a href="${pidLink(d.code, { isSystem: isSys, dwg: dw.dwg })}" style="color:#38bdf8;text-decoration:none;">${dw.dwg}</a></td>
+                  <td class="mono"><a target="_blank" rel="noopener" href="${pidLink(d.code, { isSystem: isSys, dwg: dw.dwg })}" style="color:#38bdf8;text-decoration:none;">${dw.dwg}</a></td>
                   <td>${dw.title || 'PIPING AND INSTRUMENTATION DIAGRAM'}</td>
-                  ${isSys ? `<td class="mono" style="color:#6ee7b7;">${(dw.subsystems || []).join(', ')}</td>` : ''}
+                  ${isSys ? `<td class="mono" style="color:#6ee7b7;">${(dw.subsystems || []).map(subsysInlineLink).join(', ')}</td>` : ''}
                   <td class="mono">Sub: ${dw.subsys_page || '—'} | Hydro: ${dw.hydro_page || '—'}</td>
                   <td class="mono" style="color:#bae6fd;">${(dw.zones || []).join(', ') || '—'}</td>
                 </tr>
@@ -1077,8 +1277,8 @@
                       </span>
                     </td>
                     <td>${t.desc}</td>
-                    ${isSys ? `<td class="mono" style="color:#6ee7b7;">${t.subsys || '—'}</td>` : ''}
-                    <td class="mono"><a href="./index.html#dwg=${t.target_dwg}&mode=both&from=dossier" style="color:#38bdf8;text-decoration:none;">${t.target_dwg}</a></td>
+                    ${isSys ? `<td class="mono" style="color:#6ee7b7;">${subsysInlineLink(t.subsys)}</td>` : ''}
+                    <td class="mono"><a target="_blank" rel="noopener" href="./index.html#dwg=${t.target_dwg}&mode=both&from=dossier" style="color:#38bdf8;text-decoration:none;">${t.target_dwg}</a></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -1095,7 +1295,7 @@
           const tpCode = typeof tpItem === 'string' ? tpItem : tpItem.tp;
           const tpSub = typeof tpItem === 'object' ? tpItem.subsys : null;
           return `
-            <a class="tag-pill tp" href="${pidLink(d.code, { tp: tpCode, mode: 'both' })}" title="Open highlighted Hydrotest Package ${tpCode} on P&ID">
+            <a class="tag-pill tp" target="_blank" rel="noopener" href="${pidLink(d.code, { tp: tpCode, mode: 'both' })}" title="Open highlighted Hydrotest Package ${tpCode} on P&ID">
               <span>🧪 ${tpCode}</span>
               ${tpSub ? `<span class="sub-note">[${tpSub}]</span>` : ''}
             </a>
