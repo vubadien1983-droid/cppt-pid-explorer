@@ -205,7 +205,11 @@ class PIDEngine:
             out_doc.insert_pdf(self.doc_s, from_page=p_idx, to_page=p_idx)
             out_page = out_doc[-1]
 
-            if not show_all_annots:
+            if show_all_annots:
+                for a in list(out_page.annots() or []):
+                    if a.type[1] == "Square" and a.colors.get("fill"):
+                        out_page.delete_annot(a)
+            else:
                 keep_indices = set()
                 if mode in ("subsys", "both"):
                     for s in subsystems:

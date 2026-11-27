@@ -1249,17 +1249,18 @@
 
     function getOriginalSheetUrl(spec, forceSource = null) {
       if (!spec) return null;
+      const v = '?v=2';
       const src = forceSource || (state.origSource !== 'auto' ? state.origSource : (state.mode === 'subsys' && spec.subsys_page ? 'subsys' : 'hydro'));
       if (src === 'subsys' && spec.subsys_page) {
-        return `./orig_subsys/s_${spec.subsys_page}.webp`;
+        return `./orig_subsys/s_${spec.subsys_page}.webp${v}`;
       }
       if (spec.hydro_page) {
-        return `./orig_hydro/h_${spec.hydro_page}.webp`;
+        return `./orig_hydro/h_${spec.hydro_page}.webp${v}`;
       }
       if (spec.subsys_page) {
-        return `./orig_subsys/s_${spec.subsys_page}.webp`;
+        return `./orig_subsys/s_${spec.subsys_page}.webp${v}`;
       }
-      return `./orig_hydro/h_${spec.base_hydro_page}.webp`;
+      return `./orig_hydro/h_${spec.base_hydro_page}.webp${v}`;
     }
 
     function toggleCrossCheckOriginal(forceVal = null, customOrigSource = null) {
