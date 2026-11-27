@@ -74,6 +74,7 @@ PFD_EQUIP_TIER = {
     "V-4201": 50, "V-4301": 50, "V-4701": 40,
 }
 
+DWG_REF_RE = re.compile(r"\bPQ-[A-Z0-9-]+-\d{4,5}(?:-\d{2})?\b")
 EQUIP_TAG_RE = re.compile(r"\b(?:V|E|P|C|F|T|R|L|PK|EXP|ED|HC|CR)-\d{4}(?:[A-Z0-9-]+)?\b")
 LINE_NO_RE = re.compile(r'\b\d+(?:\s*\d/\d)?["”]?-[A-Z]{1,4}-\d{4,5}-[A-Z0-9-]+\b')
 INST_BUBBLE_RE = re.compile(
@@ -104,15 +105,10 @@ def poly_min_dist_to_pt(pts, px, py):
 
 def extract_page_cad_cues(page):
     """
-    Extract native CAD vectors & P&ID symbols on one sheet in logical 2384 x 1684 coordinates:
-      - check_arrows: CAD check-valve flapper arrows (VC-/VCH-) — HIGHEST PRIORITY (one-way physical law)
-      - inline_arrows: Unpaired CAD filled/stroked pipe flow arrowheads directly on pipes
-      - v_chevrons: Off-page connector arrowheads (8.5 x 17 pt)
-      - inst_bubbles: Instrument sensing bubble centers (FIT, PDIT, PIT, LIT, LG, PG...)
-      - dv_markers: Local Drain ('D'), Vent ('V'), Sample ('SC'/'SPSC') termination markers
-      - nc_markers: Normally Closed ('NC', 'CSC', 'NNF') valve markers
-      - equip_boxes: Equipment tag centers & tiers
-      - text_spans: All text spans for FROM / TO / BUNKERING / FLARE / DRAIN / LINE NO
+    Extract native CAD vectors & P&ID symbols on one sheet.
+    Symbol dimensions (w_pt, h_pt, base_pt, leg_pt) are measured in native PDF points
+    so both A1 (2384x1684) and A0 (4768x3370) sheets detect symbols identically,
+    while positions/vectors are returned in normalized 2384 x 1684 SVG space.
     """
     rot = page.rotation_matrix
     pw, ph = float(page.rect.width), float(page.rect.height)
@@ -123,63 +119,67 @@ def extract_page_cad_cues(page):
     v_chevrons = []
 
     for d in drawings:
-        r = fitz.Rect(d["rect"]) * rot
-        r.normalize()
-        w, h = r.width * sx, r.height * sy
+        r_pt = fitz.Rect(d["rect"]) * rot
+        r_pt.normalize()
+        w_pt, h_pt = r_pt.width, r_pt.height
         lines = [it for it in d.get("items", []) if it[0] == "l"]
         dtype = d.get("type")
 
-        # 1. Off-page connector V-chevron (~ 8.5 x 17 pt)
-        if len(lines) == 2 and ((6.0 <= w <= 13.0 and 12.5 <= h <= 23.0) or (12.5 <= w <= 23.0 and 6.0 <= h <= 13.0)):
+        # 1. Off-page connector / Tundish funnel V-chevron (~ 8.5 x 17 pt in native PDF points)
+        if len(lines) == 2 and ((6.0 <= w_pt <= 13.5 and 12.0 <= h_pt <= 24.0) or (12.0 <= w_pt <= 24.0 and 6.0 <= h_pt <= 13.5)):
             p1 = fitz.Point(lines[0][1]) * rot
             p2 = fitz.Point(lines[0][2]) * rot
             p3 = fitz.Point(lines[1][1]) * rot
             p4 = fitz.Point(lines[1][2]) * rot
-            if math.hypot((p2.x - p3.x) * sx, (p2.y - p3.y) * sy) < 1.0:
-                mx = ((p1.x + p4.x) * 0.5) * sx
-                my = ((p1.y + p4.y) * 0.5) * sy
-                ax, ay = p2.x * sx, p2.y * sy
-                vx, vy = ax - mx, ay - my
-                norm = math.hypot(vx, vy)
-                if norm > 1.0:
-                    v_chevrons.append((ax, ay, vx / norm, vy / norm))
+            if math.hypot(p2.x - p3.x, p2.y - p3.y) < 1.2:
+                mx_pt, my_pt = (p1.x + p4.x) * 0.5, (p1.y + p4.y) * 0.5
+                vx_s = (p2.x - mx_pt) * sx
+                vy_s = (p2.y - my_pt) * sy
+                norm = math.hypot(vx_s, vy_s)
+                if norm > 0.5:
+                    v_chevrons.append((p2.x * sx, p2.y * sy, vx_s / norm, vy_s / norm))
             continue
 
         # 2. Small triangles (check-valve flapper arrows, inline pipe flow arrows, or valve cones)
-        if 3 <= len(lines) <= 4 and 2.0 <= max(w, h) <= 16.5 and 1.4 <= min(w, h) <= 9.5:
-            pts = []
+        if 3 <= len(lines) <= 4 and 2.0 <= max(w_pt, h_pt) <= 17.5 and 1.4 <= min(w_pt, h_pt) <= 10.0:
+            pts_pt = []
             for it in lines:
                 for p_raw in (it[1], it[2]):
                     p = fitz.Point(p_raw) * rot
-                    px_s, py_s = p.x * sx, p.y * sy
-                    if not any(math.hypot(px_s - q[0], py_s - q[1]) < 0.45 for q in pts):
-                        pts.append((px_s, py_s))
-            if len(pts) == 3:
-                d01 = math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1])
-                d12 = math.hypot(pts[1][0] - pts[2][0], pts[1][1] - pts[2][1])
-                d20 = math.hypot(pts[2][0] - pts[0][0], pts[2][1] - pts[0][1])
+                    if not any(math.hypot(p.x - q[0], p.y - q[1]) < 0.45 for q in pts_pt):
+                        pts_pt.append((p.x, p.y))
+            if len(pts_pt) == 3:
+                d01 = math.hypot(pts_pt[0][0] - pts_pt[1][0], pts_pt[0][1] - pts_pt[1][1])
+                d12 = math.hypot(pts_pt[1][0] - pts_pt[2][0], pts_pt[1][1] - pts_pt[2][1])
+                d20 = math.hypot(pts_pt[2][0] - pts_pt[0][0], pts_pt[2][1] - pts_pt[0][1])
                 sides = sorted([(d01, 2, 0, 1), (d12, 0, 1, 2), (d20, 1, 2, 0)], key=lambda x: x[0])
-                base_len, apex_i, b1_i, b2_i = sides[0]
-                leg1, leg2 = sides[1][0], sides[2][0]
-                if leg1 > 1.20 * base_len and abs(leg1 - leg2) < 2.6:
-                    ax, ay = pts[apex_i]
-                    bx = (pts[b1_i][0] + pts[b2_i][0]) * 0.5
-                    by = (pts[b1_i][1] + pts[b2_i][1]) * 0.5
-                    vx, vy = ax - bx, ay - by
-                    norm = math.hypot(vx, vy)
-                    if norm > 0.8:
-                        is_check_flapper = (2.0 <= base_len <= 3.7 and 3.5 <= (leg1 + leg2) * 0.5 <= 5.6 and dtype == "s")
+                base_pt, apex_i, b1_i, b2_i = sides[0]
+                leg1_pt, leg2_pt = sides[1][0], sides[2][0]
+                leg_pt = (leg1_pt + leg2_pt) * 0.5
+                if leg1_pt > 1.20 * base_pt and abs(leg1_pt - leg2_pt) < 2.6:
+                    ax_pt, ay_pt = pts_pt[apex_i]
+                    bx_pt = (pts_pt[b1_i][0] + pts_pt[b2_i][0]) * 0.5
+                    by_pt = (pts_pt[b1_i][1] + pts_pt[b2_i][1]) * 0.5
+                    vx_s = (ax_pt - bx_pt) * sx
+                    vy_s = (ay_pt - by_pt) * sy
+                    norm = math.hypot(vx_s, vy_s)
+                    if norm > 0.4:
+                        is_check_flapper = (2.0 <= base_pt <= 3.7 and 3.5 <= leg_pt <= 5.6 and dtype == "s")
                         raw_tris.append({
-                            "x": ax, "y": ay,
-                            "cx": (ax + bx) * 0.5, "cy": (ay + by) * 0.5,
-                            "dx": vx / norm, "dy": vy / norm,
-                            "base": base_len, "leg": (leg1 + leg2) * 0.5,
+                            "x": ax_pt * sx, "y": ay_pt * sy,
+                            "x_pt": ax_pt, "y_pt": ay_pt,
+                            "cx": (ax_pt + bx_pt) * 0.5 * sx,
+                            "cy": (ay_pt + by_pt) * 0.5 * sy,
+                            "dx": vx_s / norm, "dy": vy_s / norm,
+                            "base_pt": base_pt, "leg_pt": leg_pt,
                             "dtype": dtype,
                             "is_check": is_check_flapper,
                         })
 
     check_arrows = []
     inline_arrows = []
+    valve_bowties = []  # [(vx, vy, axis_dx, axis_dy)] in SVG space
+
     for i, t1 in enumerate(raw_tris):
         if t1["is_check"]:
             check_arrows.append(t1)
@@ -188,26 +188,37 @@ def extract_page_cad_cues(page):
         for j, t2 in enumerate(raw_tris):
             if i == j or t2["is_check"]:
                 continue
-            dist_apex = math.hypot(t1["x"] - t2["x"], t1["y"] - t2["y"])
+            dist_apex_pt = math.hypot(t1["x_pt"] - t2["x_pt"], t1["y_pt"] - t2["y_pt"])
             dot = t1["dx"] * t2["dx"] + t1["dy"] * t2["dy"]
             # Valve bow-tie (2 opposing or 3-way perpendicular cones meeting at apex)
-            if dist_apex < 5.0 and (dot < -0.45 or (abs(dot) < 0.35 and abs(t1["leg"] - t2["leg"]) < 2.2)):
+            if dist_apex_pt < 5.2 and (dot < -0.45 or (abs(dot) < 0.35 and abs(t1["leg_pt"] - t2["leg_pt"]) < 2.4)):
                 discard = True
+                if i < j and dot < -0.75:
+                    valve_bowties.append((
+                        (t1["x"] + t2["x"]) * 0.5,
+                        (t1["y"] + t2["y"]) * 0.5,
+                        t1["dx"],
+                        t1["dy"],
+                    ))
                 break
             # Dimension line pair: two identical collinear arrows pointing opposite along same axis
-            if 10.0 <= dist_apex <= 240.0 and dot < -0.96 and abs(t1["leg"] - t2["leg"]) < 0.8 and abs(t1["base"] - t2["base"]) < 0.6:
-                vx_pair = (t2["cx"] - t1["cx"]) / dist_apex
-                vy_pair = (t2["cy"] - t1["cy"]) / dist_apex
-                if abs(vx_pair * t1["dx"] + vy_pair * t1["dy"]) > 0.985:
-                    discard = True
-                    break
-        if not discard:
+            if 10.0 <= dist_apex_pt <= 260.0 and dot < -0.95 and abs(t1["leg_pt"] - t2["leg_pt"]) < 0.9 and abs(t1["base_pt"] - t2["base_pt"]) < 0.7:
+                dist_svg = math.hypot(t2["cx"] - t1["cx"], t2["cy"] - t1["cy"])
+                if dist_svg > 1.0:
+                    vx_pair = (t2["cx"] - t1["cx"]) / dist_svg
+                    vy_pair = (t2["cy"] - t1["cy"]) / dist_svg
+                    if abs(vx_pair * t1["dx"] + vy_pair * t1["dy"]) > 0.98:
+                        discard = True
+                        break
+        # True process pipe flow arrowheads are filled ('f' or 'fs') with leg_pt >= 7.6 pt
+        # (excludes 2.8 x 5.8 pt electrical instrument signal arrows like PDIT -> PDI and LIT -> LI)
+        if not discard and t1["dtype"] in ("f", "fs") and t1["leg_pt"] >= 7.6 and t1["base_pt"] >= 2.5:
             inline_arrows.append(t1)
 
     td = page.get_text("dict")
     text_spans = []
     inst_bubbles = []   # [(cx, cy, tag)]
-    dv_markers = []     # [(cx, cy, 'D'|'V'|'SC')]
+    dv_markers = []     # [(cx, cy, 'D'|'V'|'SC'|'SPSC')]
     nc_markers = []     # [(cx, cy, 'NC'|'CSC'|'NNF')]
     line_numbers = []   # [(x0, y0, x1, y1, text, size_inch)]
     equip_tags = []     # [(cx, cy, tag, tier)]
@@ -225,8 +236,7 @@ def extract_page_cad_cues(page):
             cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
             tu = txt.upper()
 
-            # Ignore title block & notes area at bottom/margins when collecting D/V/NC/Equip symbols
-            in_drawing_canvas = (65.0 <= cx <= 2315.0 and 60.0 <= cy <= 1465.0)
+            in_drawing_canvas = (55.0 <= cx <= 2328.0 and 55.0 <= cy <= 1475.0)
             text_spans.append((tu, x0, y0, x1, y1))
 
             if not in_drawing_canvas:
@@ -235,16 +245,14 @@ def extract_page_cad_cues(page):
             if INST_BUBBLE_RE.match(tu):
                 inst_bubbles.append((cx, cy, tu))
             elif tu in ("D", "V", "SC", "SPSC"):
-                # Exclude grid row letters A-H on left/right border (x < 75 or x > 2310)
-                if 90.0 <= cx <= 2290.0:
+                if 88.0 <= cx <= 2295.0:
                     dv_markers.append((cx, cy, tu))
-            elif tu in ("NC", "CSC", "NNF", "LC") and tu != "LC":
+            elif tu in ("NC", "CSC", "NNF"):
                 nc_markers.append((cx, cy, tu))
 
             m_ln = LINE_NO_RE.search(tu)
             if m_ln:
                 ln_str = m_ln.group(0)
-                # Parse nominal pipe size in inches
                 sz_m = re.match(r"^(\d+)(?:\s*(\d)/(\d))?", ln_str)
                 sz_val = 2.0
                 if sz_m:
@@ -257,7 +265,6 @@ def extract_page_cad_cues(page):
 
             for m_eq in EQUIP_TAG_RE.finditer(tu):
                 etag = m_eq.group(0)
-                # Skip top equipment schedule header (cy < 185) unless it's actually inside a vessel/crane box
                 if cy < 155.0:
                     continue
                 tier = PFD_EQUIP_TIER.get(etag)
@@ -265,10 +272,26 @@ def extract_page_cad_cues(page):
                     tier = PFD_EQUIP_TIER.get(etag[:-1])
                 equip_tags.append((cx, cy, etag, tier))
 
+    # Bind each 'NC' / 'CSC' / 'NNF' label to its exact CAD Valve Bow-Tie so a side drain 'NC'
+    # NEVER falsely tags an adjacent perpendicular main header!
+    nc_valves = []  # [(vx, vy, vdx, vdy)]
+    for ncx, ncy, _ in nc_markers:
+        best_v = None
+        best_d = 48.0
+        for vx, vy, vdx, vdy in valve_bowties:
+            d = math.hypot(ncx - vx, ncy - vy)
+            if d < best_d:
+                best_d = d
+                best_v = (vx, vy, vdx, vdy)
+        if best_v is not None:
+            nc_valves.append(best_v)
+
     return {
         "inline_arrows": inline_arrows,
         "check_arrows": check_arrows,
         "v_chevrons": v_chevrons,
+        "valve_bowties": valve_bowties,
+        "nc_valves": nc_valves,
         "inst_bubbles": inst_bubbles,
         "dv_markers": dv_markers,
         "nc_markers": nc_markers,
@@ -281,8 +304,9 @@ def extract_page_cad_cues(page):
 def classify_loop(loop_pts, cues):
     """
     Classify closed polygon loop in 2384x1684 space:
-      kind: 'offpage' | 'drain' | 'equip'
+      kind: 'offpage' | 'drain' | 'equip' | 'symbol'
       role: 'source' | 'sink' | 'bidir' | None
+      arrow_vec: (vx, vy) if directional offpage arrow box
       tier: PFD equipment tier if matched
     """
     xs = [p[0] for p in loop_pts]
@@ -291,14 +315,16 @@ def classify_loop(loop_pts, cues):
     bw, bh = x1 - x0, y1 - y0
     cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
 
-    # 1. Off-Page Connector Pentagon near left/right margins (NEVER use page-wide global_bidir!)
-    if (x0 < 290.0 or x1 > 2090.0) and 68.0 <= bw <= 235.0 and 7.0 <= bh <= 42.0:
+    # 1. Off-Page / Utility Connector Pentagon Box ANYWHERE on the sheet (margins or interior!)
+    if 45.0 <= bw <= 275.0 and 6.5 <= bh <= 44.0:
+        has_dwg_ref = False
         is_bidir = False
         has_from = False
         has_to = False
         for tu, tx0, ty0, tx1, ty1 in cues["text_spans"]:
-            # Strictly check text directly attached to THIS off-page connector (within -16..+44 px vertically)
             if tx1 >= x0 - 25 and tx0 <= x1 + 35 and ty1 >= y0 - 16 and ty0 <= y1 + 44:
+                if DWG_REF_RE.search(tu) and ty1 >= y0 - 6 and ty0 <= y1 + 8:
+                    has_dwg_ref = True
                 if "TO/FROM" in tu or "FROM/TO" in tu or "TO / FROM" in tu or "TO AND FROM" in tu:
                     is_bidir = True
                 elif re.search(r"\bFROM\b", tu):
@@ -306,44 +332,52 @@ def classify_loop(loop_pts, cues):
                 elif re.search(r"\bTO\b", tu):
                     has_to = True
 
-        if is_bidir:
-            return {"kind": "offpage", "bbox": (x0, y0, x1, y1), "role": "bidir", "tier": None}
-
-        # CAD v_chevrons inside connector box give 100% true arrow direction!
-        vx_sum = 0.0
+        vx_sum, vy_sum, n_chev = 0.0, 0.0, 0
         for ax, ay, vx, vy in cues["v_chevrons"]:
             if x0 - 14 <= ax <= x1 + 14 and y0 - 10 <= ay <= y1 + 10:
                 vx_sum += vx
+                vy_sum += vy
+                n_chev += 1
 
-        is_left_margin = (cx < SVG_W * 0.5)
-        role = None
-        if abs(vx_sum) > 0.3:
-            if is_left_margin:
-                role = "source" if vx_sum > 0 else "sink"
+        near_margin = (x0 < 300.0 or x1 > 2080.0)
+        if near_margin or has_dwg_ref or n_chev > 0:
+            if is_bidir:
+                return {"kind": "offpage", "bbox": (x0, y0, x1, y1), "role": "bidir", "arrow_vec": None, "tier": None}
+
+            arrow_vec = None
+            vnorm = math.hypot(vx_sum, vy_sum)
+            if vnorm > 0.35:
+                arrow_vec = (vx_sum / vnorm, vy_sum / vnorm)
             else:
-                role = "sink" if vx_sum > 0 else "source"
-        elif has_from and not has_to:
-            role = "source"
-        elif has_to and not has_from:
-            role = "sink"
-        else:
-            mid_y = (y0 + y1) * 0.5
-            tip_right = any(abs(p[0] - x1) < 2.5 and abs(p[1] - mid_y) < bh * 0.28 for p in loop_pts)
-            tip_left = any(abs(p[0] - x0) < 2.5 and abs(p[1] - mid_y) < bh * 0.28 for p in loop_pts)
-            if tip_right and not tip_left:
-                role = "source" if is_left_margin else "sink"
-            elif tip_left and not tip_right:
-                role = "sink" if is_left_margin else "source"
+                mid_y = (y0 + y1) * 0.5
+                tip_right = any(abs(p[0] - x1) < 2.8 and abs(p[1] - mid_y) < bh * 0.30 for p in loop_pts)
+                tip_left = any(abs(p[0] - x0) < 2.8 and abs(p[1] - mid_y) < bh * 0.30 for p in loop_pts)
+                if tip_right and not tip_left:
+                    arrow_vec = (1.0, 0.0)
+                elif tip_left and not tip_right:
+                    arrow_vec = (-1.0, 0.0)
 
-        return {"kind": "offpage", "bbox": (x0, y0, x1, y1), "role": role, "tier": None}
+            role = None
+            if arrow_vec is not None and near_margin:
+                is_left_margin = (cx < SVG_W * 0.5)
+                if is_left_margin:
+                    role = "source" if arrow_vec[0] > 0 else "sink"
+                else:
+                    role = "sink" if arrow_vec[0] > 0 else "source"
+            elif has_from and not has_to:
+                role = "source"
+            elif has_to and not has_from:
+                role = "sink"
+
+            return {"kind": "offpage", "bbox": (x0, y0, x1, y1), "role": role, "arrow_vec": arrow_vec, "tier": None}
 
     # 2. Small Drain Hub / Funnel
-    if bw <= 45.0 and bh <= 45.0:
+    if bw <= 46.0 and bh <= 46.0:
         for tu, tx0, ty0, tx1, ty1 in cues["text_spans"]:
             if ("DRAIN" in tu or "DHH" in tu or "DTH" in tu) and abs((tx0 + tx1) * 0.5 - cx) < 90 and abs((ty0 + ty1) * 0.5 - cy) < 75:
-                return {"kind": "drain", "bbox": (x0, y0, x1, y1), "role": "sink", "tier": 40}
+                return {"kind": "drain", "bbox": (x0, y0, x1, y1), "role": "sink", "arrow_vec": None, "tier": 40}
 
-    # 3. Equipment Vessel / Exchanger / Filter / Pump / Tank envelope — match PFD Equipment Tag inside/beside it!
+    # 3. Equipment Vessel / Exchanger / Filter / Pump / Tank envelope
     best_tier = None
     best_tag = None
     for ex, ey, etag, etier in cues["equip_tags"]:
@@ -354,14 +388,74 @@ def classify_loop(loop_pts, cues):
                 break
 
     if best_tag is None and max(bw, bh) < 52.0:
-        return {"kind": "symbol", "bbox": (x0, y0, x1, y1), "role": None, "tier": None, "tag": None}
+        return {"kind": "symbol", "bbox": (x0, y0, x1, y1), "role": None, "arrow_vec": None, "tier": None, "tag": None}
 
-    return {"kind": "equip", "bbox": (x0, y0, x1, y1), "role": None, "tier": best_tier, "tag": best_tag}
+    return {"kind": "equip", "bbox": (x0, y0, x1, y1), "role": None, "arrow_vec": None, "tier": best_tier, "tag": best_tag}
+
+
+def split_foldbacks_non_destructive(pts):
+    """
+    Split a polyline at any 180-degree foldback (dot < -0.985) WITHOUT deleting the turnaround vertex!
+    When an engineer draws A -> B -> C where B -> C folds 180 deg back over A -> B (e.g. Tank nozzle B
+    back through Tee A to Off-Page Connector C), B is a true pipe endpoint, so we emit [..., A, B]
+    and start a second chain [B, C, ...].
+    """
+    if len(pts) < 2:
+        return []
+    out_chains = []
+    cur = [pts[0], pts[1]]
+    for p in pts[2:]:
+        if math.hypot(p[0] - cur[-1][0], p[1] - cur[-1][1]) < 1.2:
+            continue
+        ax, ay = cur[-2]
+        bx, by = cur[-1]
+        ux, uy = bx - ax, by - ay
+        vx, vy = p[0] - bx, p[1] - by
+        lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+        if lu > 1e-3 and lv > 1e-3:
+            dot = (ux * vx + uy * vy) / (lu * lv)
+            if dot < -0.985:
+                if lv < 4.0:
+                    # Tiny end-click jitter
+                    continue
+                if lu < 4.0:
+                    # Tiny start-click jitter
+                    cur[-1] = p
+                    continue
+                # True 180-deg foldback: preserve turnaround endpoint B and split!
+                out_chains.append(cur)
+                cur = [cur[-1], p]
+                continue
+        cur.append(p)
+    if len(cur) >= 2:
+        out_chains.append(cur)
+    return out_chains
 
 
 def clean_and_split_polylines(raw_polys, cues):
     pipe_chains = []
     loops = []
+
+    def process_open_pts(pts):
+        if len(pts) < 2:
+            return
+        if len(pts) >= 5:
+            for i in range(len(pts) - 3):
+                for j in range(len(pts) - 1, i + 2, -1):
+                    if math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) <= 13.0:
+                        sub = pts[i : j + 1]
+                        sbw = max(p[0] for p in sub) - min(p[0] for p in sub)
+                        sbh = max(p[1] for p in sub) - min(p[1] for p in sub)
+                        if min(sbw, sbh) >= 6.5 and max(sbw, sbh) >= 18.0:
+                            loops.append(classify_loop(sub, cues))
+                            if i >= 1:
+                                process_open_pts(pts[: i + 1])
+                            if len(pts) - j >= 2:
+                                process_open_pts(pts[j:])
+                            return
+        for ch in split_foldbacks_non_destructive(pts):
+            if len(ch) >= 2:
+                pipe_chains.append(ch)
 
     for item in raw_polys:
         if item.get("t") not in ("poly", "gon"):
@@ -385,69 +479,26 @@ def clean_and_split_polylines(raw_polys, cues):
             loops.append(classify_loop(pts, cues))
             continue
 
-        split_done = False
-        if len(pts) >= 5:
-            for i in range(len(pts) - 3):
-                for j in range(len(pts) - 1, i + 2, -1):
-                    if math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) <= 13.0:
-                        sub = pts[i : j + 1]
-                        sbw = max(p[0] for p in sub) - min(p[0] for p in sub)
-                        sbh = max(p[1] for p in sub) - min(p[1] for p in sub)
-                        if min(sbw, sbh) >= 6.5 and max(sbw, sbh) >= 18.0:
-                            loops.append(classify_loop(sub, cues))
-                            if i >= 1:
-                                pipe_chains.append(pts[: i + 1])
-                            if len(pts) - j >= 2:
-                                pipe_chains.append(pts[j:])
-                            split_done = True
-                            break
-                if split_done:
-                    break
-        if split_done:
-            continue
-
-        cleaned = [pts[0], pts[1]]
-        for p in pts[2:]:
-            while len(cleaned) >= 2:
-                ax, ay = cleaned[-2]
-                bx, by = cleaned[-1]
-                ux, uy = bx - ax, by - ay
-                vx, vy = p[0] - bx, p[1] - by
-                lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
-                if lu > 1e-3 and lv > 1e-3:
-                    dot = (ux * vx + uy * vy) / (lu * lv)
-                    if dot < -0.985:
-                        if lv < lu - 1.5:
-                            cleaned[-1] = p
-                            p = None
-                            break
-                        else:
-                            cleaned.pop()
-                            continue
-                break
-            if p is not None and math.hypot(p[0] - cleaned[-1][0], p[1] - cleaned[-1][1]) >= 1.2:
-                cleaned.append(p)
-
-        if len(cleaned) >= 2:
-            pipe_chains.append(cleaned)
+        process_open_pts(pts)
 
     return pipe_chains, loops
 
 
 def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
     """
-    V2 Process Flow Solver:
-      1. Builds pipe branch graph while remembering parent drawn chains (chain_id).
-      2. Strictly prunes non-flowing auxiliary branches BEFORE flow solving:
-         - Instrument impulse/sensing tubing (FIT, FE, PDIT, PIT, LIT, LG, PG, TG...)
-         - Drain ('D'), Vent ('V'), Sample ('SC'/'SPSC') dead-end valve stubs
-         - Short un-cued valve/trim stubs
-         - Parallel Normally-Closed ('NC'/'CSC') manual bypass loops
-      3. Groups straight-through collinear pipe runs into coherent LineRuns so a single line
-         NEVER reverses direction mid-line!
-      4. Enforces strict physical priority:
-         Check Valves (VC-/VCH-) [100] > Off-Page & CAD Inline Arrows [65] > PFD Equipment Tiers & Sources/Sinks [35]
-         + Kirchhoff junction conservation & inline equipment continuity.
+    V3 Process Flow Solver (Zero-Conflict CAD Arrow & Check-Valve Fidelity):
+      1. Non-destructive foldback + interior T-vertex splitting so overlapping/folded polylines
+         (e.g. 2"-DF-54007-B1, U-seal loops) preserve 100% of pipe segments.
+      2. Exact CAD symbol binding:
+         - Check Valves (VC-/VCH-) [weight 100, locked]
+         - CAD Inline Pipe Flow Arrows [weight 70, locked] — both mid-segment AND start/end-of-line!
+         - CAD End-of-Line V-Chevrons (Off-Page Arrows & Tundish/Vent/Drain Funnels) [weight 65, locked]
+         - Valve-specific 'NC' matching via CAD valve bow-tie center + axis (zero bleed onto main headers!)
+      3. Ironclad Protection Rule: NEVER prune any branch with a Check Valve, CAD Flow Arrow,
+         End-of-Line Chevron, or Off-Page Connector! Only prune un-arrowed dead-end drain/vent/NC stubs,
+         funnel rim V-ears, and electrical/impulse instrument tubing.
+      4. Conflict-Free LineRun Assembly: NEVER merge two branches whose Check Valves or CAD Flow Arrows
+         oppose each other (eliminating 100% of loop-merge reversals like 1"-DG-48075-B1!).
     """
     if not pipe_chains:
         return []
@@ -465,10 +516,62 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
         nodes.append((px, py))
         return len(nodes) - 1
 
+    # 1A. Register all chain start & end points
     for ch in pipe_chains:
         get_or_add_node(*ch[0])
         get_or_add_node(*ch[-1])
 
+    # 1B. Register any interior elbow vertex of chain A that touches ANY segment or vertex of chain B (fixes shared Tees!)
+    for i_a, ch_a in enumerate(pipe_chains):
+        for pt in ch_a[1:-1]:
+            px, py = pt
+            for i_b, ch_b in enumerate(pipe_chains):
+                if i_a == i_b:
+                    continue
+                hit = False
+                for s_i in range(len(ch_b) - 1):
+                    d, _, _, _ = pt_seg_proj(px, py, ch_b[s_i][0], ch_b[s_i][1], ch_b[s_i + 1][0], ch_b[s_i + 1][1])
+                    if d <= SNAP:
+                        get_or_add_node(px, py)
+                        hit = True
+                        break
+                if hit:
+                    break
+
+    # 1C. Also split any single chain at an interior elbow if segments before & after carry opposing CAD arrows/check valves!
+    def seg_local_dir_sign(x1, y1, x2, y2):
+        dx, dy = x2 - x1, y2 - y1
+        slen = math.hypot(dx, dy)
+        if slen < 4.5:
+            return 0.0
+        tx, ty = dx / slen, dy / slen
+        sc = 0.0
+        for ca in cues["check_arrows"]:
+            dist, _, _, _ = pt_seg_proj(ca["cx"], ca["cy"], x1, y1, x2, y2)
+            dot = tx * ca["dx"] + ty * ca["dy"]
+            if dist <= 9.5 and abs(dot) >= 0.78:
+                sc += 100.0 * (1.0 if dot > 0 else -1.0)
+        for ia in cues["inline_arrows"]:
+            dist, _, _, _ = pt_seg_proj(ia["cx"], ia["cy"], x1, y1, x2, y2)
+            dot = tx * ia["dx"] + ty * ia["dy"]
+            if dist <= 4.5 and abs(dot) >= 0.988:
+                sc += 70.0 * (1.0 if dot > 0 else -1.0)
+        return sc
+
+    for ch in pipe_chains:
+        if len(ch) < 3:
+            continue
+        seg_signs = [seg_local_dir_sign(ch[k][0], ch[k][1], ch[k + 1][0], ch[k + 1][1]) for k in range(len(ch) - 1)]
+        running_s = 0.0
+        for k, s_val in enumerate(seg_signs):
+            if abs(s_val) > 1.0:
+                if running_s * s_val < -10.0:
+                    get_or_add_node(*ch[k])
+                    running_s = s_val
+                else:
+                    running_s += s_val
+
+    # Build elementary branches split at all registered nodes
     branches = []
     for ch_id, ch in enumerate(pipe_chains):
         expanded = [ch[0]]
@@ -477,21 +580,29 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
             x1, y1 = ch[s_i]
             x2, y2 = ch[s_i + 1]
             seg_len = math.hypot(x2 - x1, y2 - y1)
-            if seg_len > SNAP * 1.2:
+            if seg_len > SNAP * 1.15:
                 in_splits = []
                 for nx, ny in nodes:
                     if math.hypot(nx - x1, ny - y1) <= SNAP or math.hypot(nx - x2, ny - y2) <= SNAP:
                         continue
                     dist, t, qx, qy = pt_seg_proj(nx, ny, x1, y1, x2, y2)
-                    if dist <= SNAP and 0.04 < t < 0.96:
+                    if dist <= SNAP and 0.03 < t < 0.97:
                         in_splits.append((t, qx, qy))
                 in_splits.sort(key=lambda z: z[0])
                 for _, qx, qy in in_splits:
-                    if math.hypot(qx - expanded[-1][0], qy - expanded[-1][1]) > 4.0:
+                    if math.hypot(qx - expanded[-1][0], qy - expanded[-1][1]) > 3.5:
                         expanded.append((qx, qy))
                         split_indices.add(len(expanded) - 1)
-            if math.hypot(x2 - expanded[-1][0], y2 - expanded[-1][1]) > 1.5:
+            if math.hypot(x2 - expanded[-1][0], y2 - expanded[-1][1]) > 1.2:
                 expanded.append((x2, y2))
+                last_sp = expanded[max(split_indices)]
+                if (
+                    s_i < len(ch) - 2
+                    and math.hypot(x2 - last_sp[0], y2 - last_sp[1]) > SNAP * 1.15
+                    and math.hypot(x2 - ch[-1][0], y2 - ch[-1][1]) > SNAP * 1.15
+                    and any(math.hypot(nx - x2, ny - y2) <= SNAP for nx, ny in nodes)
+                ):
+                    split_indices.add(len(expanded) - 1)
         split_indices.add(len(expanded) - 1)
 
         s_list = sorted(split_indices)
@@ -511,23 +622,113 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 "chain_id": ch_id,
                 "vc_score": 0.0,
                 "arrow_score": 0.0,
+                "end_arrow_score": 0.0,
                 "has_main_lineno": False,
                 "has_nc": False,
+                "is_funnel_ear": False,
             })
 
     if not branches:
         return []
 
-    # Deduplicate overlapping identical branches
+    # Deduplicate overlapping identical branches (from 180-deg foldbacks)
     uniq = []
     for br in branches:
         mid = br["pts"][len(br["pts"]) // 2]
-        if any({br["u"], br["v"]} == {ub["u"], ub["v"]} and abs(br["len"] - ub["len"]) < 18.0 and math.hypot(mid[0] - ub["pts"][len(ub["pts"]) // 2][0], mid[1] - ub["pts"][len(ub["pts"]) // 2][1]) < 12.0 for ub in uniq):
+        if any(
+            {br["u"], br["v"]} == {ub["u"], ub["v"]}
+            and abs(br["len"] - ub["len"]) < 18.0
+            and math.hypot(mid[0] - ub["pts"][len(ub["pts"]) // 2][0], mid[1] - ub["pts"][len(ub["pts"]) // 2][1]) < 12.0
+            for ub in uniq
+        ):
             continue
         uniq.append(br)
     branches = uniq
 
-    # Annotate each branch with Check Valves, Inline CAD Arrows, Main Line Numbers, and NC markers
+    # Classify nodes FIRST so off-page connectors (including bi-directional) & equipment are known
+    node_offpage = {}       # node_id -> 'source' | 'sink' | 'bidir'
+    node_equip = {}         # node_id -> loop_idx or 'virt_<TAG>'
+    node_inst = set()       # node_id near instrument sensing bubble
+    node_dv = set()         # node_id near 'D' / 'V' / 'SC' / 'SPSC'
+    node_bunkering_or_src = set()
+    node_flare_or_drain_sink = set()
+
+    for lp_idx, lp in enumerate(loops):
+        bx0, by0, bx1, by1 = lp["bbox"]
+        bcx, bcy = (bx0 + bx1) * 0.5, (by0 + by1) * 0.5
+        for n_i, (nx, ny) in enumerate(nodes):
+            if bx0 - 22.0 <= nx <= bx1 + 22.0 and by0 - 20.0 <= ny <= by1 + 20.0:
+                if lp["kind"] == "offpage":
+                    role = lp.get("role")
+                    if role is None and lp.get("arrow_vec") is not None:
+                        avx, avy = lp["arrow_vec"]
+                        # Vector from pipe attachment node toward off-page box center:
+                        # if aligned with arrow_vec, arrow points INTO box ('sink'); else OUT of box ('source')!
+                        to_box_x, to_box_y = bcx - nx, bcy - ny
+                        if to_box_x * avx + to_box_y * avy >= 0:
+                            role = "sink"
+                        else:
+                            role = "source"
+                    if role:
+                        node_offpage[n_i] = role
+                elif lp["kind"] == "drain":
+                    node_flare_or_drain_sink.add(n_i)
+                elif lp["kind"] == "equip":
+                    node_equip[n_i] = lp_idx
+
+    for n_i, (nx, ny) in enumerate(nodes):
+        # Un-boxed Off-Page Connector fallback anywhere near margins or where 'PQ-...' + v_chevron sit next to node
+        if n_i not in node_offpage:
+            near_dwg = any(
+                DWG_REF_RE.search(tu) and tx0 - 35 <= nx <= tx1 + 35 and ty0 - 22 <= ny <= ty1 + 22
+                for tu, tx0, ty0, tx1, ty1 in cues["text_spans"]
+            )
+            if nx < 275.0 or nx > 2105.0 or near_dwg:
+                is_bd = False
+                has_fr, has_to = False, False
+                for tu, tx0, ty0, tx1, ty1 in cues["text_spans"]:
+                    if tx0 - 40 <= nx <= tx1 + 40 and ty0 - 28 <= ny <= ty1 + 44:
+                        if "TO/FROM" in tu or "FROM/TO" in tu or "TO AND FROM" in tu:
+                            is_bd = True
+                            break
+                        elif re.search(r"\bFROM\b", tu):
+                            has_fr = True
+                        elif re.search(r"\bTO\b", tu):
+                            has_to = True
+                if is_bd:
+                    node_offpage[n_i] = "bidir"
+                elif near_dwg and has_fr and not has_to:
+                    node_offpage[n_i] = "source"
+                elif near_dwg and has_to and not has_fr:
+                    node_offpage[n_i] = "sink"
+                elif nx < 275.0 or nx > 2105.0:
+                    for ax, ay, vx, vy in cues["v_chevrons"]:
+                        if abs(ay - ny) < 15.0 and abs(ax - nx) < 160.0 and abs(vx) > 0.8:
+                            is_left = (nx < SVG_W * 0.5)
+                            node_offpage[n_i] = "source" if ((is_left and vx > 0) or (not is_left and vx < 0)) else "sink"
+                            break
+
+        if any(math.hypot(nx - icx, ny - icy) <= 32.0 for icx, icy, _ in cues["inst_bubbles"]):
+            node_inst.add(n_i)
+
+        if any(math.hypot(nx - dcx, ny - dcy) <= 45.0 for dcx, dcy, _ in cues["dv_markers"]):
+            node_dv.add(n_i)
+
+        if n_i not in node_equip:
+            for ex, ey, etag, etier in cues["equip_tags"]:
+                if math.hypot(nx - ex, ny - ey) <= 65.0:
+                    node_equip[n_i] = f"virt_{etag}"
+                    break
+
+        for tu, tx0, ty0, tx1, ty1 in cues["text_spans"]:
+            if tx0 - 55 <= nx <= tx1 + 55 and ty0 - 45 <= ny <= ty1 + 45:
+                if "BUNKERING" in tu or "FROM SUPPLY" in tu:
+                    node_bunkering_or_src.add(n_i)
+                elif any(k in tu for k in ("VENT TO SAFE", "SAFE LOCATION", "HAZ OPEN DRAIN", "OPEN DRAIN", "CLOSED DRAIN", "TO HP FLARE", "TO LP FLARE", "DUMP OVER", "DHH-", "DTH-")):
+                    node_flare_or_drain_sink.add(n_i)
+
+    # Pre-check which inline_arrows sit strictly on the interior of ANY branch so end-of-line overshoot never steals a neighbor's arrow
+    interior_claimed_arrows = set()
     for br in branches:
         pts = br["pts"]
         for s_i in range(len(pts) - 1):
@@ -536,6 +737,33 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
             dx, dy = x2 - x1, y2 - y1
             slen = math.hypot(dx, dy)
             if slen < 4.5:
+                continue
+            tx, ty = dx / slen, dy / slen
+            for ia_idx, ia in enumerate(cues["inline_arrows"]):
+                s_proj = (ia["cx"] - x1) * tx + (ia["cy"] - y1) * ty
+                d_perp = abs((ia["cx"] - x1) * (-ty) + (ia["cy"] - y1) * tx)
+                dot = tx * ia["dx"] + ty * ia["dy"]
+                if -3.5 <= s_proj <= slen + 3.5 and d_perp <= 4.5 and abs(dot) >= 0.988:
+                    interior_claimed_arrows.add(ia_idx)
+
+    # Annotate each branch with Check Valves, Inline CAD Arrows (interior + start/end), End V-Chevrons, Line Numbers, and Valve-Specific NC
+    for br in branches:
+        pts = br["pts"]
+        n_segs = len(pts) - 1
+
+        # Detect tiny 45-deg funnel rim ears (e.g. 17 px rim legs of tundish funnel cones)
+        if br["len"] < 24.0 and n_segs <= 2:
+            dx0, dy0 = pts[-1][0] - pts[0][0], pts[-1][1] - pts[0][1]
+            if abs(dx0) > 5.0 and abs(dy0) > 5.0:
+                if any(math.hypot(pts[0][0] - ax, pts[0][1] - ay) < 19.0 or math.hypot(pts[-1][0] - ax, pts[-1][1] - ay) < 19.0 for ax, ay, _, _ in cues["v_chevrons"]):
+                    br["is_funnel_ear"] = True
+
+        for s_i in range(n_segs):
+            x1, y1 = pts[s_i]
+            x2, y2 = pts[s_i + 1]
+            dx, dy = x2 - x1, y2 - y1
+            slen = math.hypot(dx, dy)
+            if slen < 4.0:
                 continue
             tx, ty = dx / slen, dy / slen
 
@@ -547,98 +775,73 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                     if dist <= 9.5 and abs(dot) >= 0.78:
                         br["vc_score"] += 100.0 * (1.0 if dot > 0 else -1.0)
 
-            # 2) CAD inline pipe flow arrowheads (strictly collinear |dot|>=0.95 & directly on pipe centerline <= 4.2 px)
-            for ia in cues["inline_arrows"]:
-                if min(x1, x2) - 7 <= ia["cx"] <= max(x1, x2) + 7 and min(y1, y2) - 7 <= ia["cy"] <= max(y1, y2) + 7:
-                    dist, _, _, _ = pt_seg_proj(ia["cx"], ia["cy"], x1, y1, x2, y2)
-                    dot = tx * ia["dx"] + ty * ia["dy"]
-                    if dist <= 4.2 and abs(dot) >= 0.95:
-                        br["arrow_score"] += 65.0 * (1.0 if dot > 0 else -1.0)
+            # 2) CAD inline pipe flow arrowheads (interior + start/end-of-line overshoot up to 16 px!)
+            for ia_idx, ia in enumerate(cues["inline_arrows"]):
+                s_proj = (ia["cx"] - x1) * tx + (ia["cy"] - y1) * ty
+                d_perp = abs((ia["cx"] - x1) * (-ty) + (ia["cy"] - y1) * tx)
+                if d_perp > 4.5:
+                    continue
+                dot = tx * ia["dx"] + ty * ia["dy"]
+                if abs(dot) < 0.988:
+                    continue
+                if -3.5 <= s_proj <= slen + 3.5:
+                    br["arrow_score"] += 70.0 * (1.0 if dot > 0 else -1.0)
+                elif ia_idx not in interior_claimed_arrows:
+                    # Start-of-line or End-of-line arrow just beyond polyline endpoint!
+                    if (s_i == 0 and -16.5 <= s_proj < -3.5) or (s_i == n_segs - 1 and slen + 3.5 < s_proj <= slen + 16.5):
+                        br["arrow_score"] += 70.0 * (1.0 if dot > 0 else -1.0)
 
-        # Check proximity to Main Piping Line Numbers (>= 1.5") and NC tags
+            # 3) Start-of-line / End-of-line CAD V-Chevrons (Off-Page Connectors & Tundish/Vent/Drain Funnels!)
+            if s_i == 0 and node_offpage.get(br["u"]) != "bidir":
+                for ax, ay, vx, vy in cues["v_chevrons"]:
+                    s_proj = (ax - x1) * tx + (ay - y1) * ty
+                    d_perp = abs((ax - x1) * (-ty) + (ay - y1) * tx)
+                    dot = tx * vx + ty * vy
+                    if d_perp <= 5.5 and -20.0 <= s_proj <= 16.0 and abs(dot) >= 0.92:
+                        br["end_arrow_score"] += 65.0 * (1.0 if dot > 0 else -1.0)
+            if s_i == n_segs - 1 and node_offpage.get(br["v"]) != "bidir":
+                for ax, ay, vx, vy in cues["v_chevrons"]:
+                    s_proj = (ax - x1) * tx + (ay - y1) * ty
+                    d_perp = abs((ax - x1) * (-ty) + (ay - y1) * tx)
+                    dot = tx * vx + ty * vy
+                    if d_perp <= 5.5 and slen - 16.0 <= s_proj <= slen + 20.0 and abs(dot) >= 0.92:
+                        br["end_arrow_score"] += 65.0 * (1.0 if dot > 0 else -1.0)
+
+            # 4) Exact CAD Valve-Specific 'NC' check (valve bow-tie must sit ON this segment with matching axis!)
+            if not br["has_nc"]:
+                for vx, vy, vdx, vdy in cues["nc_valves"]:
+                    dist, _, _, _ = pt_seg_proj(vx, vy, x1, y1, x2, y2)
+                    if dist <= 4.8 and abs(tx * vdx + ty * vdy) >= 0.88:
+                        br["has_nc"] = True
+                        break
+
+        # 5) Check proximity to Main Piping Line Numbers (>= 1.5")
         for lx0, ly0, lx1, ly1, _, sz_in in cues["line_numbers"]:
             lcx, lcy = (lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5
             if sz_in >= 1.5 and poly_min_dist_to_pt(pts, lcx, lcy) <= 22.0:
                 br["has_main_lineno"] = True
                 break
 
-        for ncx, ncy, _ in cues["nc_markers"]:
-            if poly_min_dist_to_pt(pts, ncx, ncy) <= 48.0:
-                br["has_nc"] = True
-                break
-
-    # Classify nodes: Off-Page Connector, Equipment Nozzle, Instrument Bubble, Drain/Vent Stub, Source Text
-    node_offpage = {}   # node_id -> 'source' | 'sink' | 'bidir'
-    node_equip = {}     # node_id -> loop_idx
-    node_inst = set()   # node_id near instrument sensing bubble
-    node_dv = set()     # node_id near 'D' / 'V' / 'SC' marker
-    node_bunkering_or_src = set()
-    node_flare_or_drain_sink = set()
-
-    for lp_idx, lp in enumerate(loops):
-        bx0, by0, bx1, by1 = lp["bbox"]
-        for n_i, (nx, ny) in enumerate(nodes):
-            if bx0 - 22.0 <= nx <= bx1 + 22.0 and by0 - 20.0 <= ny <= by1 + 20.0:
-                if lp["kind"] == "offpage" and lp["role"]:
-                    node_offpage[n_i] = lp["role"]
-                elif lp["kind"] == "drain":
-                    node_flare_or_drain_sink.add(n_i)
-                elif lp["kind"] == "equip":
-                    node_equip[n_i] = lp_idx
-
-    for n_i, (nx, ny) in enumerate(nodes):
-        # Margin off-page chevron fallback (when subsystem trace stopped at off-page arrow tail without tracing box)
-        if n_i not in node_offpage and (nx < 265.0 or nx > 2115.0):
-            # Check nearby TO/FROM text first
-            is_bd = False
-            for tu, tx0, ty0, tx1, ty1 in cues["text_spans"]:
-                if tx0 - 35 <= nx <= tx1 + 35 and ty0 - 28 <= ny <= ty1 + 42:
-                    if "TO/FROM" in tu or "FROM/TO" in tu or "TO AND FROM" in tu:
-                        is_bd = True
-                        break
-            if is_bd:
-                node_offpage[n_i] = "bidir"
-            else:
-                for ax, ay, vx, vy in cues["v_chevrons"]:
-                    if abs(ay - ny) < 15.0 and abs(ax - nx) < 160.0:
-                        is_left = (nx < SVG_W * 0.5)
-                        node_offpage[n_i] = "source" if ((is_left and vx > 0) or (not is_left and vx < 0)) else "sink"
-                        break
-
-        # Instrument bubble proximity (within 32 px)
-        if any(math.hypot(nx - icx, ny - icy) <= 32.0 for icx, icy, _ in cues["inst_bubbles"]):
-            node_inst.add(n_i)
-
-        # Local Drain ('D') / Vent ('V') / Sample ('SC') proximity (within 45 px)
-        if any(math.hypot(nx - dcx, ny - dcy) <= 45.0 for dcx, dcy, _ in cues["dv_markers"]):
-            node_dv.add(n_i)
-
-        # Equipment tag proximity (when equipment wasn't outlined in subsystem color, e.g. pump/package tie-in)
-        if n_i not in node_equip:
-            for ex, ey, etag, etier in cues["equip_tags"]:
-                if math.hypot(nx - ex, ny - ey) <= 65.0:
-                    # Create virtual equipment anchor
-                    virt_id = f"virt_{etag}"
-                    node_equip[n_i] = virt_id
-                    break
-
-        # Special P&ID process source/sink labels (BUNKERING, LOADING, VENT TO SAFE LOCATION, HAZ OPEN DRAIN, TO FLARE)
-        for tu, tx0, ty0, tx1, ty1 in cues["text_spans"]:
-            if tx0 - 55 <= nx <= tx1 + 55 and ty0 - 45 <= ny <= ty1 + 45:
-                if "BUNKERING" in tu or "FROM SUPPLY" in tu:
-                    node_bunkering_or_src.add(n_i)
-                elif any(k in tu for k in ("VENT TO SAFE", "SAFE LOCATION", "HAZ OPEN DRAIN", "OPEN DRAIN", "CLOSED DRAIN", "TO HP FLARE", "TO LP FLARE", "DUMP OVER", "DHH-", "DTH-")):
-                    node_flare_or_drain_sink.add(n_i)
-
     # ==========================================================================
-    # STEP 2: STRICT PRUNING OF NON-FLOWING AUXILIARY BRANCHES
-    #   (a) Instrument impulse tubing & orifice taps (FIT, FE, PDIT, PIT, LIT...)
-    #   (b) Drain ('D'), Vent ('V'), Sample ('SC'), NC dead-end valve stubs
-    #   (c) Parallel Normally-Closed ('NC') manual bypass loops (e.g. VB-54006 NC)
+    # STEP 2: PRECISION PRUNING OF NON-FLOWING AUXILIARY STUBS
+    #   IRONCLAD ENGINEERING RULE:
+    #     NEVER prune ANY branch that has a Check Valve, CAD Inline Arrow,
+    #     End-of-Line V-Chevron, or Off-Page Connector!
     # ==========================================================================
+    def has_explicit_cad_flow(br):
+        return (
+            abs(br["vc_score"]) > 1.0
+            or abs(br["arrow_score"]) > 1.0
+            or abs(br["end_arrow_score"]) > 1.0
+        )
+
     alive = [True] * len(branches)
 
-    # Iterative leaf-pruning so multi-segment impulse/drain trees (e.g. pipe -> valve -> PDIT or pipe -> VB NC -> SC) peel off cleanly!
+    # Prune tiny 45-deg funnel rim V-ears immediately so funnel apex becomes a clean start node
+    for idx_b, br in enumerate(branches):
+        if br["is_funnel_ear"] and not has_explicit_cad_flow(br):
+            alive[idx_b] = False
+
     changed = True
     while changed:
         changed = False
@@ -648,27 +851,33 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 deg[br["u"]] += 1
                 deg[br["v"]] += 1
 
-        alive_count = sum(alive)
-        if alive_count <= 1:
+        if sum(alive) <= 1:
             break
 
         for idx_b, br in enumerate(branches):
             if not alive[idx_b]:
                 continue
+
+            # IRONCLAD RULE: Never prune a branch with explicit CAD flow arrows or check valves!
+            if has_explicit_cad_flow(br):
+                continue
+
             u, v = br["u"], br["v"]
             du, dv = deg[u], deg[v]
 
-            # Never prune a branch that has a Check Valve!
-            if abs(br["vc_score"]) > 1.0:
-                continue
+            # Never prune a branch connected directly to an Off-Page Connector!
+            if u in node_offpage or v in node_offpage:
+                # Exception: only if the OTHER end is an instrument bubble (impulse tap near margin)
+                if not (u in node_inst or v in node_inst):
+                    continue
 
-            # (a) Instrument impulse line: touches an instrument bubble and is not a main >=1.5" line
+            # (a) Instrument impulse/sensing tubing (FIT, FE, PDIT, PIT, LIT...) without CAD pipe flow arrows
             if (u in node_inst or v in node_inst) and not br["has_main_lineno"]:
                 alive[idx_b] = False
                 changed = True
                 continue
 
-            # (b1) Isolated vessel drain/vent/sample trim stub (du == 1 and dv == 1, one end on equipment or free, other end is D/V/SC/NC or short stub)
+            # (b1) Isolated dead-end vessel trim stub (du == 1 and dv == 1) without CAD flow arrows
             if du == 1 and dv == 1:
                 u_prot = (u in node_offpage or u in node_equip or u in node_bunkering_or_src)
                 v_prot = (v in node_offpage or v in node_equip or v in node_bunkering_or_src)
@@ -679,7 +888,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                         changed = True
                         continue
 
-            # (b2) Leaf branch teeing off pipe network (du == 1 and dv >= 2, or dv == 1 and du >= 2)
+            # (b2) Un-arrowed leaf branch teeing off pipe network
             if (du == 1 and dv >= 2) or (dv == 1 and du >= 2):
                 leaf = u if du == 1 else v
                 is_protected_anchor = (
@@ -691,26 +900,23 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 if is_protected_anchor:
                     continue
 
-                # Drain ('D'), Vent ('V'), Sample ('SC'), or NC valve dead-end branch -> ALWAYS prune!
                 if leaf in node_dv or br["has_nc"]:
                     alive[idx_b] = False
                     changed = True
                     continue
 
-                # In normal process subsystems (non-drain/flare), also prune leaf branches ending at open drain funnels!
                 if not is_drain_vent_sub and leaf in node_flare_or_drain_sink:
                     alive[idx_b] = False
                     changed = True
                     continue
 
-                # Short un-arrowed dead-end trim/valve/cap stub (< 95 px)
-                if br["len"] < 95.0 and abs(br["arrow_score"]) < 1.0 and not br["has_main_lineno"]:
+                if br["len"] < 95.0 and not br["has_main_lineno"]:
                     alive[idx_b] = False
                     changed = True
                     continue
 
-    # (c) Prune Parallel Normally-Closed ('NC') Bypass Loops (e.g. 4"-DF-54002-B1 VB-54006 NC around F-5402, or VGL NC around PCV/FCV/LCV)
-    # A branch with has_nc=True, no Check Valve, and where BOTH endpoints STILL remain connected to open main branches (or across the same equipment) is a closed bypass!
+    # (c) Prune un-arrowed, un-numbered small 'NC' globe bypasses around control valves
+    #     (NEVER prunes main numbered bypasses like 4"-DF-54002-B1 or any arrowed bypass!)
     deg_now = defaultdict(int)
     for idx_b, br in enumerate(branches):
         if alive[idx_b]:
@@ -718,9 +924,8 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
             deg_now[br["v"]] += 1
 
     for idx_b, br in enumerate(branches):
-        if not alive[idx_b] or not br["has_nc"] or abs(br["vc_score"]) > 1.0:
+        if not alive[idx_b] or not br["has_nc"] or has_explicit_cad_flow(br) or br["has_main_lineno"]:
             continue
-        # Prune if it is a parallel bypass branch (both endpoints remain connected to other open branches or equipment!)
         u_alt = (deg_now[br["u"]] >= 2) or (br["u"] in node_equip)
         v_alt = (deg_now[br["v"]] >= 2) or (br["v"] in node_equip)
         if u_alt and v_alt and (deg_now[br["u"]] >= 3 or deg_now[br["v"]] >= 3) and sum(alive) > 1:
@@ -730,17 +935,34 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
 
     kept_indices = [i for i, ok in enumerate(alive) if ok]
     if not kept_indices:
-        kept_indices = list(range(len(branches)))
+        kept_indices = [i for i in range(len(branches)) if not branches[i]["is_funnel_ear"]] or list(range(len(branches)))
     active_branches = [branches[i] for i in kept_indices]
 
     # ==========================================================================
-    # STEP 3: BUILD COHERENT STRAIGHT-THROUGH LINE RUNS (SINGLE DIRECTION PER LINE!)
-    #   - Degree-2 nodes ALWAYS stitch their two branches in series.
-    #   - At Tees (degree >= 3), two branches sharing the same drawn chain_id OR
-    #     continuing straight through at 180 deg (cos < -0.95) are stitched into
-    #     one coherent LineRun (unless opposing check valves explicitly split them).
+    # STEP 3: BUILD CONFLICT-FREE COHERENT LINE RUNS
+    #   Lock constraint per branch = Check Valve (if present) else CAD Arrows.
+    #   NEVER link or walk across two branches whose hard arrows/check valves oppose!
     # ==========================================================================
-    node_inc = defaultdict(list)  # node -> [(br_idx, 'start'|'end', dir_away_x, dir_away_y)]
+    def branch_hard_lock(br):
+        if abs(br["vc_score"]) >= 50.0:
+            return br["vc_score"]
+        arr = br["arrow_score"] + br["end_arrow_score"]
+        if abs(arr) >= 50.0:
+            return arr
+        op_sc = 0.0
+        u_op = node_offpage.get(br["u"])
+        v_op = node_offpage.get(br["v"])
+        if u_op == "source":
+            op_sc += 60.0
+        elif u_op == "sink":
+            op_sc -= 60.0
+        if v_op == "sink":
+            op_sc += 60.0
+        elif v_op == "source":
+            op_sc -= 60.0
+        return arr + op_sc
+
+    node_inc = defaultdict(list)
     for b_i, br in enumerate(active_branches):
         p0, p1 = br["pts"][0], br["pts"][1]
         d0 = math.hypot(p1[0] - p0[0], p1[1] - p0[1]) or 1.0
@@ -750,19 +972,18 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
         d1 = math.hypot(pm2[0] - pm1[0], pm2[1] - pm1[1]) or 1.0
         node_inc[br["v"]].append((b_i, "v", (pm2[0] - pm1[0]) / d1, (pm2[1] - pm1[1]) / d1))
 
-    # Pair branches across nodes into LineRuns
-    next_link = {}  # (b_i, 'u'|'v') -> (b_j, 'u'|'v')
+    next_link = {}
     for n_i, incs in node_inc.items():
         if len(incs) == 2:
             (b1, e1, _, _), (b2, e2, _, _) = incs
             if b1 != b2:
-                s1 = active_branches[b1]["vc_score"] * (+1.0 if e1 == "v" else -1.0)
-                s2 = active_branches[b2]["vc_score"] * (+1.0 if e2 == "u" else -1.0)
+                # Flow from b1 -> n_i -> b2 requires b1 exiting at e1 and b2 entering at e2:
+                s1 = branch_hard_lock(active_branches[b1]) * (+1.0 if e1 == "v" else -1.0)
+                s2 = branch_hard_lock(active_branches[b2]) * (+1.0 if e2 == "u" else -1.0)
                 if s1 * s2 >= -10.0:
                     next_link[(b1, e1)] = (b2, e2)
                     next_link[(b2, e2)] = (b1, e1)
         elif len(incs) >= 3:
-            # Find straight-through collinear pair (dot of away-vectors < -0.95), preferring same chain_id
             best_pair = None
             best_key = (0, 0.0)
             for i in range(len(incs)):
@@ -772,11 +993,9 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                     if b1 == b2:
                         continue
                     dot = dx1 * dx2 + dy1 * dy2
-                    if dot < -0.94:
-                        # Check that b1 and b2 don't have conflicting check valves fighting each other!
-                        # Moving from b1 -> n_i -> b2:
-                        s1 = active_branches[b1]["vc_score"] * (+1.0 if e1 == "v" else -1.0)
-                        s2 = active_branches[b2]["vc_score"] * (+1.0 if e2 == "u" else -1.0)
+                    if dot < -0.92:
+                        s1 = branch_hard_lock(active_branches[b1]) * (+1.0 if e1 == "v" else -1.0)
+                        s2 = branch_hard_lock(active_branches[b2]) * (+1.0 if e2 == "u" else -1.0)
                         if s1 * s2 < -10.0:
                             continue
                         same_ch = 1 if active_branches[b1]["chain_id"] == active_branches[b2]["chain_id"] else 0
@@ -789,34 +1008,43 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 next_link[a_end] = b_end
                 next_link[b_end] = a_end
 
-    # Trace maximally connected LineRuns!
     visited_br = [False] * len(active_branches)
-    line_runs = []  # each: {"members": [(b_i, forward_bool)], "u": start_node, "v": end_node, "pts": [...], "len": float}
+    line_runs = []
 
     for start_b in range(len(active_branches)):
         if visited_br[start_b]:
             continue
-        # Walk backwards from (start_b, 'u') to find true start of LineRun
+        # Walk backwards from (start_b, 'u') WITHOUT crossing opposing hard locks!
         curr_b, enter_end = start_b, "u"
         seen_walk = {start_b}
+        back_hard = (+1.0 if enter_end == "u" else -1.0) * branch_hard_lock(active_branches[curr_b])
         while (curr_b, enter_end) in next_link:
             prev_b, prev_exit = next_link[(curr_b, enter_end)]
             if prev_b in seen_walk or visited_br[prev_b]:
                 break
+            prev_enter = "u" if prev_exit == "v" else "v"
+            cand_hard = (+1.0 if prev_enter == "u" else -1.0) * branch_hard_lock(active_branches[prev_b])
+            if back_hard * cand_hard < -10.0:
+                break
             seen_walk.add(prev_b)
+            back_hard += cand_hard
             curr_b = prev_b
-            enter_end = "u" if prev_exit == "v" else "v"
+            enter_end = prev_enter
 
-        # Now walk forward from (curr_b, enter_end), never merging two opposing check valves into one LineRun!
+        # Walk forward from true start WITHOUT merging opposing Check Valves or CAD Inline Arrows!
         members = []
         running_vc = 0.0
+        running_hard = 0.0
         while not visited_br[curr_b]:
             fwd = (enter_end == "u")
-            cand_vc = (+1.0 if fwd else -1.0) * active_branches[curr_b]["vc_score"]
-            if running_vc * cand_vc < -10.0:
+            sign = +1.0 if fwd else -1.0
+            cand_vc = sign * active_branches[curr_b]["vc_score"]
+            cand_hard = sign * branch_hard_lock(active_branches[curr_b])
+            if running_vc * cand_vc < -10.0 or running_hard * cand_hard < -10.0:
                 break
             visited_br[curr_b] = True
             running_vc += cand_vc
+            running_hard += cand_hard
             members.append((curr_b, fwd))
             exit_end = "v" if fwd else "u"
             if (curr_b, exit_end) not in next_link:
@@ -826,11 +1054,11 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 break
             curr_b, enter_end = nxt_b, nxt_enter
 
-        # Stitch geometry & aggregate directional evidence along the entire LineRun!
         run_pts = []
         run_len = 0.0
         vc_total = 0.0
         arrow_total = 0.0
+        end_arrow_total = 0.0
         first_br, first_fwd = members[0]
         last_br, last_fwd = members[-1]
         run_u = active_branches[first_br]["u"] if first_fwd else active_branches[first_br]["v"]
@@ -841,6 +1069,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
             sign = +1.0 if fwd else -1.0
             vc_total += sign * br["vc_score"]
             arrow_total += sign * br["arrow_score"]
+            end_arrow_total += sign * br["end_arrow_score"]
             run_len += br["len"]
             b_pts = br["pts"] if fwd else list(reversed(br["pts"]))
             if not run_pts:
@@ -858,6 +1087,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
             "len": run_len,
             "vc_score": vc_total,
             "arrow_score": arrow_total,
+            "end_arrow_score": end_arrow_total,
             "bidir": False,
             "locked": False,
         })
@@ -866,7 +1096,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
         return []
 
     # ==========================================================================
-    # STEP 4: SOLVE LINE-RUN DIRECTIONS USING PFD TIERS + CHECK VALVES + ARROWS
+    # STEP 4: SOLVE LINE-RUN DIRECTIONS (CHECK VALVES > CAD ARROWS > OFF-PAGE > PFD TIERS)
     # ==========================================================================
     def get_equip_tier(node_id):
         if node_id not in node_equip:
@@ -885,53 +1115,57 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
     node_potential_bias = defaultdict(float)
     for n_i in range(len(nodes)):
         if node_offpage.get(n_i) == "source":
-            node_potential_bias[n_i] += 70.0
+            node_potential_bias[n_i] += 80.0
         elif node_offpage.get(n_i) == "sink":
-            node_potential_bias[n_i] -= 70.0
+            node_potential_bias[n_i] -= 80.0
         if n_i in node_bunkering_or_src:
-            node_potential_bias[n_i] += 55.0
+            node_potential_bias[n_i] += 60.0
         if n_i in node_flare_or_drain_sink:
-            node_potential_bias[n_i] -= 55.0
+            node_potential_bias[n_i] -= 60.0
 
-    # Also build virtual continuity across 2-nozzle inline equipment (e.g. Filter F-5402: N1 in -> N2 out!)
-    equip_to_runs = defaultdict(list)  # eq_ref -> [(run_idx, 'u'|'v')]
+    equip_to_runs = defaultdict(list)
     for r_i, lr in enumerate(line_runs):
         if lr["u"] in node_equip:
             equip_to_runs[node_equip[lr["u"]]].append((r_i, "u"))
         if lr["v"] in node_equip:
             equip_to_runs[node_equip[lr["v"]]].append((r_i, "v"))
 
-    # Compute direct total score on each LineRun (positive = u -> v, negative = v -> u)
     for lr in line_runs:
         u, v = lr["u"], lr["v"]
-        # Bi-directional check: ONLY when endpoint has explicit TO/FROM off-page connector and ZERO check valves!
-        if abs(lr["vc_score"]) < 1.0 and (node_offpage.get(u) == "bidir" or node_offpage.get(v) == "bidir"):
-            if node_offpage.get(u) not in ("source", "sink") and node_offpage.get(v) not in ("source", "sink"):
-                lr["bidir"] = True
-                lr["locked"] = True
-                continue
-
-        # 1. Supreme authority: Check Valve(s) on this LineRun!
+        # 1. Supreme Priority: Check Valve(s) on this LineRun!
         if abs(lr["vc_score"]) >= 50.0:
             lr["dir_score"] = lr["vc_score"]
             lr["locked"] = True
             continue
 
-        # 2. High authority: Off-Page Connector + CAD Inline Flow Arrows!
+        # 2. Bi-directional TO/FROM off-page line (when no check valves or explicit one-way inline pipe arrows)
+        if abs(lr["arrow_score"]) < 1.0 and (node_offpage.get(u) == "bidir" or node_offpage.get(v) == "bidir"):
+            if node_offpage.get(u) not in ("source", "sink") and node_offpage.get(v) not in ("source", "sink"):
+                lr["bidir"] = True
+                lr["locked"] = True
+                continue
+
+        # 3. Explicit CAD Inline Pipe Flow Arrows + End-of-Line Chevrons!
+        cad_arr = lr["arrow_score"] + lr["end_arrow_score"]
+        if abs(cad_arr) >= 50.0:
+            lr["dir_score"] = cad_arr
+            lr["locked"] = True
+            continue
+
+        # 4. Off-Page Connectors (FROM / TO) + Bunkering/Drain Labels + PFD Equipment Tiers
         boundary_diff = node_potential_bias[u] - node_potential_bias[v]
         pfd_diff = 0.0
         tu_tier, tv_tier = get_equip_tier(u), get_equip_tier(v)
         if tu_tier is not None and tv_tier is not None and tu_tier != tv_tier:
             pfd_diff = 35.0 if tu_tier > tv_tier else -35.0
 
-        tot = lr["arrow_score"] + boundary_diff + pfd_diff
+        tot = cad_arr + boundary_diff + pfd_diff
         lr["dir_score"] = tot
         if abs(tot) >= 30.0:
             lr["locked"] = True
 
-    # Propagate locked LineRuns across shared Tee junctions AND across 2-nozzle inline equipment (e.g. F-5402)!
-    for _ in range(12):
-        # Equipment pass: if an equipment has 2 attached LineRuns and 1 is locked entering (or exiting), orient the other to conserve mass!
+    # Propagate locked LineRuns across 2-nozzle inline equipment & Tee junctions
+    for _ in range(16):
         for eq_ref, att in equip_to_runs.items():
             if len(att) == 2:
                 (r1, e1), (r2, e2) = att
@@ -939,9 +1173,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 if lr1["bidir"] or lr2["bidir"]:
                     continue
                 if lr1["locked"] and not lr2["locked"]:
-                    # Does lr1 enter eq_ref?
                     lr1_enters = (lr1["dir_score"] > 0 and e1 == "v") or (lr1["dir_score"] < 0 and e1 == "u")
-                    # Then lr2 should exit eq_ref if lr1 enters, else enter eq_ref!
                     want_lr2_exit = lr1_enters
                     lr2["dir_score"] = +40.0 if (want_lr2_exit and e2 == "u") or (not want_lr2_exit and e2 == "v") else -40.0
                     lr2["locked"] = True
@@ -951,11 +1183,8 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                     lr1["dir_score"] = +40.0 if (want_lr1_exit and e1 == "u") or (not want_lr1_exit and e1 == "v") else -40.0
                     lr1["locked"] = True
 
-        # Tee-junction propagation: if an unlocked side branch tees off an internal point or endpoint of a locked header:
-        # Check node potentials from locked runs
         node_flow_in = defaultdict(int)
         node_flow_out = defaultdict(int)
-        # Also map interior T-junctions! If lr["u"] or lr["v"] lies on the interior of another locked LineRun:
         for r_i, lr in enumerate(line_runs):
             if not lr["locked"] or lr["bidir"]:
                 continue
@@ -969,7 +1198,6 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
             if lr["locked"] or lr["bidir"]:
                 continue
             u, v = lr["u"], lr["v"]
-            # Check if u or v sits on the interior of a locked header (T-off!)
             u_on_header = any(
                 r_j != r_i and line_runs[r_j]["locked"] and poly_min_dist_to_pt(line_runs[r_j]["pts"], *nodes[u]) <= SNAP
                 for r_j in range(len(line_runs))
@@ -979,7 +1207,6 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 for r_j in range(len(line_runs))
             )
 
-            # If u is on a header (or has incoming flow) and v is an equipment/sink (or vice versa):
             hint = lr.get("dir_score", 0.0)
             if (node_flow_in[u] > 0 and node_flow_out[u] == 0) or (u_on_header and v in node_equip):
                 hint += 25.0
@@ -989,7 +1216,6 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
                 hint += 25.0
             if node_flow_out[u] > 0 and node_flow_in[u] == 0:
                 hint -= 25.0
-            # Drain/Flare subsystems always collect branches INTO the main header -> sink!
             if is_drain_vent_sub:
                 if v_on_header and not u_on_header:
                     hint += 28.0
@@ -1004,7 +1230,6 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
         if not progressed:
             break
 
-    # Finalize orientation of every LineRun cleanly (single uniform direction along entire LineRun!)
     def simplify_collinear(pt_list):
         if len(pt_list) <= 2:
             return pt_list
@@ -1026,7 +1251,8 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
 
     streamlines = []
     for lr in line_runs:
-        if lr["len"] < 20.0:
+        has_cad_ev = (abs(lr["vc_score"]) > 1.0 or abs(lr["arrow_score"]) > 1.0 or abs(lr["end_arrow_score"]) > 1.0)
+        if lr["len"] < (8.0 if has_cad_ev else 20.0):
             continue
         pts = simplify_collinear(lr["pts"])
         if lr["bidir"]:
@@ -1041,7 +1267,6 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues):
         if abs(sc) > 1e-4:
             forward = (sc > 0)
         else:
-            # Standard P&ID left-to-right (or top-to-bottom if vertical) convention
             dx = pts[-1][0] - pts[0][0]
             dy = pts[-1][1] - pts[0][1]
             forward = (dx >= 0) if abs(dx) >= abs(dy) else (dy >= 0)

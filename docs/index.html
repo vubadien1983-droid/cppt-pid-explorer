@@ -572,6 +572,12 @@
       82%  { transform: translateX(7.5px) scale(1); opacity: 0.98; }
       100% { transform: translateX(12px) scale(0.86); opacity: 0.14; }
     }
+    @keyframes scadaChevronGlideShort {
+      0%   { transform: translateX(-5.5px) scale(0.84); opacity: 0.18; }
+      20%  { transform: translateX(-3.5px) scale(0.94); opacity: 0.98; }
+      80%  { transform: translateX(3.5px) scale(0.94); opacity: 0.98; }
+      100% { transform: translateX(5.5px) scale(0.84); opacity: 0.18; }
+    }
     @keyframes scadaBidirDash {
       from { stroke-dashoffset: -20; }
       to   { stroke-dashoffset: 20; }
@@ -605,6 +611,14 @@
       stroke-linejoin: round;
       paint-order: stroke fill;
       animation: scadaChevronGlide var(--flow-dart-dur) linear infinite;
+      will-change: transform, opacity;
+    }
+    .flow-chevron-dart-short {
+      stroke: #ffffff;
+      stroke-width: 1.9px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+      animation: scadaChevronGlideShort var(--flow-dart-dur) linear infinite;
       will-change: transform, opacity;
     }
     .flow-stream-bidir {
@@ -1327,7 +1341,7 @@
 
         fetch('/api/index', { method: 'HEAD' }).then(r => { if (r.ok) HAS_LOCAL_API = true; }).catch(() => {});
         fetch('./data/page_tags.json').then(r => r.ok ? r.json() : null).then(d => { PAGE_TAGS = d; }).catch(() => {});
-        fetch('./data/subsys_flow.json?v=3').then(r => r.ok ? r.json() : null).then(d => {
+        fetch('./data/subsys_flow.json?v=4').then(r => r.ok ? r.json() : null).then(d => {
           FLOW_DATA = d;
           if (state.matchedPages.length) renderVectorMarkupSvg();
         }).catch(() => {});
@@ -1388,6 +1402,21 @@
       if (!info) return;
       const qParam = info.kind === 'system' ? 'sys' : 'code';
       window.open(`./subsys.html?${qParam}=${encodeURIComponent(info.code)}`, '_blank');
+    }
+
+    function getCleanBaseSheetUrl(spec) {
+      if (!spec) return '';
+      const preferSubsysBase = Boolean(
+        spec.subsys_page && (
+          state.mode === 'subsys' ||
+          !spec.hydro_page ||
+          (state.mode === 'both' && (!spec.tps || spec.tps.length === 0))
+        )
+      );
+      if (preferSubsysBase) {
+        return `./drawings_subsys/s_${spec.subsys_page}.webp`;
+      }
+      return `./drawings/h_${spec.base_hydro_page}.webp`;
     }
 
     function getOriginalSheetUrl(spec, forceSource = null) {
@@ -2229,7 +2258,7 @@
 
       const targetUrl = state.crossCheckOrig
         ? getOriginalSheetUrl(spec)
-        : `./drawings/h_${spec.base_hydro_page}.webp`;
+        : getCleanBaseSheetUrl(spec);
 
       const img = el('pidImage');
       if (state.loadedImgUrl === targetUrl && img.complete && img.naturalWidth > 0) {
@@ -2449,7 +2478,7 @@
 
         for (const st of streams) {
           const pts = st.pts;
-          if (!pts || pts.length < 2 || st.len_px < 22) continue;
+          if (!pts || pts.length < 2 || st.len_px < 18) continue;
 
           const pxPts = pts.map(p => [p[0] * SVG_W, p[1] * SVG_H]);
           const dStr = 'M ' + pxPts.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' L ');
@@ -2472,18 +2501,18 @@
               const [x1, y1] = pxPts[i];
               const [x2, y2] = pxPts[i + 1];
               const segLen = Math.hypot(x2 - x1, y2 - y1);
-              if (segLen < 48) continue;
+              if (segLen < 34) continue;
               const ux = (x2 - x1) / segLen;
               const uy = (y2 - y1) / segLen;
               const deg = (Math.atan2(uy, ux) * 180) / Math.PI;
               const step = 125;
-              const count = Math.max(1, Math.floor((segLen - 28) / step));
+              const count = Math.max(1, Math.floor((segLen - 24) / step));
               const spacing = segLen / (count + 1);
               for (let k = 1; k <= count; k++) {
                 const dAlong = spacing * k;
                 const cx = x1 + ux * dAlong;
                 const cy = y1 + uy * dAlong;
-                if (isInsideLabel(cx, cy) || isTooCloseToExistingDart(cx, cy, 26)) continue;
+                if (isInsideLabel(cx, cy) || isTooCloseToExistingDart(cx, cy, 18)) continue;
                 placedDarts.push([cx, cy]);
 
                 const gWrap = createSvgEl('g', {
@@ -2517,24 +2546,51 @@
             }));
 
             let cumS = 0;
+            let placedOnStream = 0;
+            let bestFallbackSeg = null;
             const STEP = 94;
+
+            const emitChevronDart = (cx, cy, deg, isShort, sGlobal) => {
+              placedDarts.push([cx, cy]);
+              placedOnStream++;
+              const phaseFrac = (sGlobal / STEP) % 1;
+              const delaySec = -(phaseFrac * dartDur);
+              const gWrap = createSvgEl('g', {
+                transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg.toFixed(1)})`,
+              });
+              const dart = createSvgEl('path', {
+                d: isShort
+                  ? 'M -5.3 -4.0 L 5.2 0 L -5.3 4.0 L -2.3 0 Z'
+                  : 'M -6.3 -4.8 L 6.3 0 L -6.3 4.8 L -2.9 0 Z',
+                fill: subColor,
+                class: isShort ? 'flow-chevron-dart-short' : 'flow-chevron-dart',
+              });
+              dart.style.animationDelay = `${delaySec.toFixed(3)}s`;
+              gWrap.appendChild(dart);
+              chevronGroup.appendChild(gWrap);
+            };
+
             for (let i = 0; i < pxPts.length - 1; i++) {
               const [x1, y1] = pxPts[i];
               const [x2, y2] = pxPts[i + 1];
               const segLen = Math.hypot(x2 - x1, y2 - y1);
-              if (segLen < 38) {
+              if (segLen >= 20 && (!bestFallbackSeg || segLen > bestFallbackSeg.segLen)) {
+                bestFallbackSeg = { x1, y1, x2, y2, segLen, cumS };
+              }
+              if (segLen < 22) {
                 cumS += segLen;
                 continue;
               }
               const ux = (x2 - x1) / segLen;
               const uy = (y2 - y1) / segLen;
               const deg = (Math.atan2(uy, ux) * 180) / Math.PI;
+              const isShort = segLen < 44;
 
               const stations = [];
-              if (segLen < 112) {
+              if (segLen < 110) {
                 stations.push(segLen * 0.5);
               } else {
-                const margin = 20;
+                const margin = 18;
                 const usable = segLen - margin * 2;
                 const nDarts = Math.max(1, Math.round(usable / STEP));
                 const actualStep = usable / nDarts;
@@ -2546,25 +2602,29 @@
               for (const sLocal of stations) {
                 const cx = x1 + ux * sLocal;
                 const cy = y1 + uy * sLocal;
-                if (isInsideLabel(cx, cy) || isTooCloseToExistingDart(cx, cy, 20)) continue;
-                placedDarts.push([cx, cy]);
-
-                const phaseFrac = ((cumS + sLocal) / STEP) % 1;
-                const delaySec = -(phaseFrac * dartDur);
-
-                const gWrap = createSvgEl('g', {
-                  transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg.toFixed(1)})`,
-                });
-                const dart = createSvgEl('path', {
-                  d: 'M -5.8 -4.4 L 5.6 0 L -5.8 4.4 L -2.7 0 Z',
-                  fill: subColor,
-                  class: 'flow-chevron-dart',
-                });
-                dart.style.animationDelay = `${delaySec.toFixed(3)}s`;
-                gWrap.appendChild(dart);
-                chevronGroup.appendChild(gWrap);
+                if (isInsideLabel(cx, cy) || isTooCloseToExistingDart(cx, cy, 13)) continue;
+                emitChevronDart(cx, cy, deg, isShort, cumS + sLocal);
               }
               cumS += segLen;
+            }
+
+            // Guarantee at least one visible chevron on every flowing streamline >= 22 px (e.g. if midpoint sat under a label box)
+            if (placedOnStream === 0 && bestFallbackSeg) {
+              const { x1, y1, x2, y2, segLen, cumS: fbCum } = bestFallbackSeg;
+              const ux = (x2 - x1) / segLen;
+              const uy = (y2 - y1) / segLen;
+              const deg = (Math.atan2(uy, ux) * 180) / Math.PI;
+              const isShort = segLen < 44;
+              for (const frac of [0.28, 0.72, 0.5]) {
+                const sLocal = segLen * frac;
+                const cx = x1 + ux * sLocal;
+                const cy = y1 + uy * sLocal;
+                if (frac !== 0.5 && isInsideLabel(cx, cy)) continue;
+                if (!isTooCloseToExistingDart(cx, cy, 11)) {
+                  emitChevronDart(cx, cy, deg, isShort, fbCum + sLocal);
+                  break;
+                }
+              }
             }
           }
         }
