@@ -547,6 +547,128 @@
       pointer-events: none;
       mix-blend-mode: multiply;
     }
+    #flowSvg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      mix-blend-mode: normal;
+      --flow-dash-dur: 0.95s;
+      --flow-dart-dur: 1.35s;
+      --flow-bidir-dur: 1.8s;
+    }
+
+    /* SCADA PROCESS FLOW STREAM & DIRECTIONAL CHEVRON ANIMATIONS (SYSTEM & SUBSYSTEM ONLY) */
+    @keyframes scadaFlowDash {
+      from { stroke-dashoffset: 36; }
+      to   { stroke-dashoffset: 0; }
+    }
+    @keyframes scadaChevronGlide {
+      0%   { transform: translateX(-12px) scale(0.86); opacity: 0.14; }
+      18%  { transform: translateX(-7.5px) scale(1); opacity: 0.98; }
+      82%  { transform: translateX(7.5px) scale(1); opacity: 0.98; }
+      100% { transform: translateX(12px) scale(0.86); opacity: 0.14; }
+    }
+    @keyframes scadaBidirDash {
+      from { stroke-dashoffset: -20; }
+      to   { stroke-dashoffset: 20; }
+    }
+    @keyframes scadaBidirFwd {
+      0%, 100% { transform: translateX(-3px); opacity: 0.55; }
+      50%      { transform: translateX(4px); opacity: 1; }
+    }
+    @keyframes scadaBidirRev {
+      0%, 100% { transform: translateX(-4px); opacity: 1; }
+      50%      { transform: translateX(3px); opacity: 0.55; }
+    }
+    .flow-stream-spine {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-opacity: 0.38;
+    }
+    .flow-stream-pulse {
+      fill: none;
+      stroke: #ffffff;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 10 26;
+      stroke-opacity: 0.88;
+      animation: scadaFlowDash var(--flow-dash-dur) linear infinite;
+    }
+    .flow-chevron-dart {
+      stroke: #ffffff;
+      stroke-width: 2.1px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+      animation: scadaChevronGlide var(--flow-dart-dur) linear infinite;
+      will-change: transform, opacity;
+    }
+    .flow-stream-bidir {
+      fill: none;
+      stroke: #ffffff;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 8 16;
+      stroke-opacity: 0.86;
+      animation: scadaBidirDash var(--flow-bidir-dur) ease-in-out infinite alternate;
+    }
+    .flow-bidir-fwd {
+      stroke: #ffffff;
+      stroke-width: 1.9px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+      animation: scadaBidirFwd var(--flow-bidir-dur) ease-in-out infinite;
+    }
+    .flow-bidir-rev {
+      stroke: #ffffff;
+      stroke-width: 1.9px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+      animation: scadaBidirRev var(--flow-bidir-dur) ease-in-out infinite;
+    }
+    .flow-ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #152138;
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+    .flow-ctrl-group.flow-off {
+      border-color: var(--border);
+      opacity: 0.78;
+    }
+    .flow-ctrl-group label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #bae6fd;
+      cursor: pointer;
+    }
+    .flow-speed-sel {
+      background: #0d1627;
+      color: #e0f2fe;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 4px;
+      outline: none;
+      cursor: pointer;
+    }
+    @media print {
+      .flow-stream-pulse, .flow-chevron-dart, .flow-stream-bidir, .flow-bidir-fwd, .flow-bidir-rev {
+        animation: none !important;
+        opacity: 0.95 !important;
+      }
+    }
 
     /* SVG MARKUP STYLES — TRANSLUCENT HIGHLIGHTER SO UNDERLYING P&ID TEXT & SYMBOLS STAY 100% CLEAR */
     .pipe-corridor {
@@ -800,6 +922,18 @@
             ↗ <span class="desktop-only">Open Original Sheet</span>
           </button>
 
+          <div id="flowCtrlGroup" class="flow-ctrl-group" title="Animate process flow direction along System & Subsystem lines (Shortcut: W)">
+            <label>
+              <input type="checkbox" id="flowToggle" checked />
+              <span>🌊 Flow</span>
+            </label>
+            <select id="flowSpeedSelect" class="flow-speed-sel" title="Adjust process flow animation speed">
+              <option value="slow">0.6x</option>
+              <option value="normal" selected>1x</option>
+              <option value="fast">1.8x</option>
+            </select>
+          </div>
+
           <label class="toggle-pill" title="Show or hide text label boxes on the drawing so underlying P&ID symbols stay visible">
             <input type="checkbox" id="labelsToggle" checked />
             <span>Labels</span>
@@ -825,6 +959,7 @@
         <div id="mobileFabBar" class="mobile-fab-bar">
           <button class="icon-btn" onclick="zoomToActiveHighlight(true)" title="Zoom to readable P&ID detail / circuit">🎯 Detail</button>
           <button class="icon-btn" onclick="fitPageToViewport()" title="Fit entire P&ID sheet">⛶ Fit</button>
+          <button id="mobFlowBtn" class="icon-btn orig-active" onclick="toggleFlow()" title="Toggle animated process flow direction on System/Subsystem lines">🌊 Flow</button>
           <button id="mobLabelBtn" class="icon-btn" onclick="toggleLabels()" title="Show/hide label boxes to read P&ID behind labels">🏷️ Label</button>
           <button id="mobCleanBtn" class="icon-btn" onclick="toggleCleanPid()" title="Temporarily hide markup to inspect raw P&ID lines">✨ Clean</button>
           <button id="mobOrigBtn" class="icon-btn" onclick="toggleCrossCheckOriginal()" title="Cross-check Original Marked-Up PDF">👁️ Orig</button>
@@ -860,10 +995,11 @@
           </div>
         </div>
 
-        <!-- DRAWING STAGE: CLEAN BASE IMAGE + VECTOR SVG OVERLAY -->
+        <!-- DRAWING STAGE: CLEAN BASE IMAGE + VECTOR SVG OVERLAY + SCADA FLOW OVERLAY -->
         <div id="stage" class="stage" style="display:none;">
           <img id="pidImage" alt="P&ID Base Sheet" />
           <svg id="markupSvg" viewBox="0 0 2384 1684" preserveAspectRatio="none"></svg>
+          <svg id="flowSvg" viewBox="0 0 2384 1684" preserveAspectRatio="none"></svg>
         </div>
       </div>
     </main>
@@ -872,6 +1008,7 @@
   <script>
     let INDEX = null;
     let PAGE_TAGS = null;
+    let FLOW_DATA = null;
     let HAS_LOCAL_API = false;
     let searchPool = [];
 
@@ -884,6 +1021,8 @@
       matchedPages: [],
       activePageIdx: 0,
       showLabels: true,
+      showFlow: true,        // Default ON for System & Subsystem markup (User approved A3)
+      flowSpeed: 'normal',   // 'slow' | 'normal' | 'fast'
       showLocator: window.innerWidth >= 920,
       cleanPidPeek: false,
       mobileDetailToggle: true,
@@ -1188,6 +1327,10 @@
 
         fetch('/api/index', { method: 'HEAD' }).then(r => { if (r.ok) HAS_LOCAL_API = true; }).catch(() => {});
         fetch('./data/page_tags.json').then(r => r.ok ? r.json() : null).then(d => { PAGE_TAGS = d; }).catch(() => {});
+        fetch('./data/subsys_flow.json').then(r => r.ok ? r.json() : null).then(d => {
+          FLOW_DATA = d;
+          if (state.matchedPages.length) renderVectorMarkupSvg();
+        }).catch(() => {});
 
         el('statDwgs').textContent = INDEX.meta.unique_drawings;
         if (el('statSystems')) el('statSystems').textContent = INDEX.meta.unique_systems;
@@ -1407,6 +1550,7 @@
       el('searchInput').value = '';
       el('clearSearchBtn').style.display = 'none';
       el('subBar').classList.remove('visible');
+      if (el('flowSvg')) el('flowSvg').innerHTML = '';
       el('stage').style.display = 'none';
       el('mobileFabBar').classList.remove('active');
       el('emptyState').style.display = 'flex';
@@ -2253,9 +2397,187 @@
       renderVectorMarkupSvg();
     }
 
+    function toggleFlow(forceVal = null) {
+      state.showFlow = typeof forceVal === 'boolean' ? forceVal : !state.showFlow;
+      if (el('flowToggle')) el('flowToggle').checked = state.showFlow;
+      if (el('flowCtrlGroup')) el('flowCtrlGroup').classList.toggle('flow-off', !state.showFlow);
+      if (el('mobFlowBtn')) el('mobFlowBtn').classList.toggle('orig-active', state.showFlow);
+      renderVectorMarkupSvg();
+    }
+
+    function setFlowSpeed(spd) {
+      state.flowSpeed = spd || 'normal';
+      const flowSvg = el('flowSvg');
+      if (!flowSvg) return;
+      const mult = state.flowSpeed === 'fast' ? 1.8 : (state.flowSpeed === 'slow' ? 0.6 : 1.0);
+      flowSvg.style.setProperty('--flow-dash-dur', `${(0.95 / mult).toFixed(2)}s`);
+      flowSvg.style.setProperty('--flow-dart-dur', `${(1.35 / mult).toFixed(2)}s`);
+      flowSvg.style.setProperty('--flow-bidir-dur', `${(1.80 / mult).toFixed(2)}s`);
+      renderVectorMarkupSvg();
+    }
+
+    function renderFlowOverlaySvg(spec, subColorMap, occupiedBoxes, isCorridor) {
+      const flowSvg = el('flowSvg');
+      if (!flowSvg) return;
+      flowSvg.innerHTML = '';
+
+      // Strictly apply ONLY to System & Subsystem markup when Flow is enabled
+      if (!state.showFlow || state.mode === 'hydro' || state.crossCheckOrig || state.cleanPidPeek) return;
+      if (!FLOW_DATA || !spec?.subsys_page || !spec.subsystems?.length) return;
+
+      const pageFlows = FLOW_DATA[String(spec.subsys_page)];
+      if (!pageFlows) return;
+
+      const mult = state.flowSpeed === 'fast' ? 1.8 : (state.flowSpeed === 'slow' ? 0.6 : 1.0);
+      const dartDur = 1.35 / mult;
+      const placedDarts = []; // [x, y] to avoid stacking chevrons on parallel overlapping traces
+
+      const isInsideLabel = (px, py) => occupiedBoxes.some(
+        ob => px >= ob[0] - 8 && px <= ob[2] + 8 && py >= ob[1] - 8 && py <= ob[3] + 8
+      );
+      const isTooCloseToExistingDart = (px, py, minDist = 20) => placedDarts.some(
+        pt => Math.hypot(px - pt[0], py - pt[1]) < minDist
+      );
+
+      const pulseGroup = createSvgEl('g', {});
+      const chevronGroup = createSvgEl('g', {});
+
+      for (const subCode of spec.subsystems) {
+        const streams = pageFlows[subCode];
+        if (!streams || !streams.length) continue;
+        const subColor = subColorMap[subCode] || INDEX.subsystems[subCode]?.distinctHex || '#ea580c';
+
+        for (const st of streams) {
+          const pts = st.pts;
+          if (!pts || pts.length < 2 || st.len_px < 22) continue;
+
+          const pxPts = pts.map(p => [p[0] * SVG_W, p[1] * SVG_H]);
+          const dStr = 'M ' + pxPts.map(p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' L ');
+
+          if (st.bidir) {
+            // Bi-directional TO/FROM or BI-DIRECTIONAL process line (⇄)
+            pulseGroup.appendChild(createSvgEl('path', {
+              d: dStr,
+              class: 'flow-stream-spine',
+              stroke: subColor,
+              'stroke-width': isCorridor ? 3.2 : 2.6,
+            }));
+            pulseGroup.appendChild(createSvgEl('path', {
+              d: dStr,
+              class: 'flow-stream-bidir',
+              'stroke-width': isCorridor ? 2.4 : 1.9,
+            }));
+
+            for (let i = 0; i < pxPts.length - 1; i++) {
+              const [x1, y1] = pxPts[i];
+              const [x2, y2] = pxPts[i + 1];
+              const segLen = Math.hypot(x2 - x1, y2 - y1);
+              if (segLen < 48) continue;
+              const ux = (x2 - x1) / segLen;
+              const uy = (y2 - y1) / segLen;
+              const deg = (Math.atan2(uy, ux) * 180) / Math.PI;
+              const step = 125;
+              const count = Math.max(1, Math.floor((segLen - 28) / step));
+              const spacing = segLen / (count + 1);
+              for (let k = 1; k <= count; k++) {
+                const dAlong = spacing * k;
+                const cx = x1 + ux * dAlong;
+                const cy = y1 + uy * dAlong;
+                if (isInsideLabel(cx, cy) || isTooCloseToExistingDart(cx, cy, 26)) continue;
+                placedDarts.push([cx, cy]);
+
+                const gWrap = createSvgEl('g', {
+                  transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg.toFixed(1)})`,
+                });
+                gWrap.appendChild(createSvgEl('path', {
+                  d: 'M -2.2 -5.8 L 6.4 -2.6 L -2.2 0.4 L -0.2 -2.6 Z',
+                  fill: subColor,
+                  class: 'flow-bidir-fwd',
+                }));
+                gWrap.appendChild(createSvgEl('path', {
+                  d: 'M 2.2 -0.4 L -6.4 2.6 L 2.2 5.8 L 0.2 2.6 Z',
+                  fill: subColor,
+                  class: 'flow-bidir-rev',
+                }));
+                chevronGroup.appendChild(gWrap);
+              }
+            }
+          } else {
+            // One-way SCADA Luminous Stream + Crisp Moving Chevrons (➤)
+            pulseGroup.appendChild(createSvgEl('path', {
+              d: dStr,
+              class: 'flow-stream-spine',
+              stroke: subColor,
+              'stroke-width': isCorridor ? 3.2 : 2.5,
+            }));
+            pulseGroup.appendChild(createSvgEl('path', {
+              d: dStr,
+              class: 'flow-stream-pulse',
+              'stroke-width': isCorridor ? 2.4 : 1.9,
+            }));
+
+            let cumS = 0;
+            const STEP = 94;
+            for (let i = 0; i < pxPts.length - 1; i++) {
+              const [x1, y1] = pxPts[i];
+              const [x2, y2] = pxPts[i + 1];
+              const segLen = Math.hypot(x2 - x1, y2 - y1);
+              if (segLen < 38) {
+                cumS += segLen;
+                continue;
+              }
+              const ux = (x2 - x1) / segLen;
+              const uy = (y2 - y1) / segLen;
+              const deg = (Math.atan2(uy, ux) * 180) / Math.PI;
+
+              const stations = [];
+              if (segLen < 112) {
+                stations.push(segLen * 0.5);
+              } else {
+                const margin = 20;
+                const usable = segLen - margin * 2;
+                const nDarts = Math.max(1, Math.round(usable / STEP));
+                const actualStep = usable / nDarts;
+                for (let k = 0; k < nDarts; k++) {
+                  stations.push(margin + actualStep * (k + 0.5));
+                }
+              }
+
+              for (const sLocal of stations) {
+                const cx = x1 + ux * sLocal;
+                const cy = y1 + uy * sLocal;
+                if (isInsideLabel(cx, cy) || isTooCloseToExistingDart(cx, cy, 20)) continue;
+                placedDarts.push([cx, cy]);
+
+                const phaseFrac = ((cumS + sLocal) / STEP) % 1;
+                const delaySec = -(phaseFrac * dartDur);
+
+                const gWrap = createSvgEl('g', {
+                  transform: `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${deg.toFixed(1)})`,
+                });
+                const dart = createSvgEl('path', {
+                  d: 'M -5.8 -4.4 L 5.6 0 L -5.8 4.4 L -2.7 0 Z',
+                  fill: subColor,
+                  class: 'flow-chevron-dart',
+                });
+                dart.style.animationDelay = `${delaySec.toFixed(3)}s`;
+                gWrap.appendChild(dart);
+                chevronGroup.appendChild(gWrap);
+              }
+              cumS += segLen;
+            }
+          }
+        }
+      }
+
+      flowSvg.appendChild(pulseGroup);
+      flowSvg.appendChild(chevronGroup);
+    }
+
     function renderVectorMarkupSvg() {
       const svg = el('markupSvg');
       svg.innerHTML = '';
+      if (el('flowSvg')) el('flowSvg').innerHTML = '';
       const spec = state.matchedPages[state.activePageIdx];
       if (!spec) return;
 
@@ -2357,6 +2679,8 @@
           }
         }
         renderedLabelBoxes = occupiedBoxes;
+        const isCorridorMode = state.mode === 'both' && spec.tps.length > 0;
+        renderFlowOverlaySvg(spec, subColorMap, occupiedBoxes, isCorridorMode);
       }
 
       // 4) PULSING LOCATOR HALOS AROUND SEARCHED LABELS
@@ -2569,6 +2893,26 @@
             overImg.onerror = resolve;
             overImg.src = svgUrl;
           });
+
+          const flowSvg = el('flowSvg');
+          if (flowSvg && flowSvg.childNodes.length > 0 && state.showFlow && state.mode !== 'hydro') {
+            const cloneFlow = flowSvg.cloneNode(true);
+            cloneFlow.setAttribute('width', String(canvas.width));
+            cloneFlow.setAttribute('height', String(canvas.height));
+            const flowXml = new XMLSerializer().serializeToString(cloneFlow);
+            const flowBlob = new Blob([flowXml], { type: 'image/svg+xml;charset=utf-8' });
+            const flowUrl = URL.createObjectURL(flowBlob);
+            await new Promise((resolve) => {
+              const fImg = new Image();
+              fImg.onload = () => {
+                ctx.drawImage(fImg, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(flowUrl);
+                resolve();
+              };
+              fImg.onerror = resolve;
+              fImg.src = flowUrl;
+            });
+          }
         }
 
         const spec = state.matchedPages[state.activePageIdx];
@@ -2680,6 +3024,15 @@
         const idx = Number(e.target.value);
         if (!Number.isNaN(idx)) loadMatchedPage(idx, true);
       };
+
+      if (el('flowToggle')) {
+        el('flowToggle').checked = state.showFlow;
+        el('flowToggle').onchange = (e) => toggleFlow(e.target.checked);
+      }
+      if (el('flowSpeedSelect')) {
+        el('flowSpeedSelect').value = state.flowSpeed;
+        el('flowSpeedSelect').onchange = (e) => setFlowSpeed(e.target.value);
+      }
 
       if (el('labelsToggle')) {
         el('labelsToggle').checked = state.showLabels;
@@ -2866,6 +3219,7 @@
         else if (e.key === 'ArrowLeft') { if (!el('prevPageBtn').disabled) loadMatchedPage(state.activePageIdx - 1, true); }
         else if (e.key === 'ArrowRight') { if (!el('nextPageBtn').disabled) loadMatchedPage(state.activePageIdx + 1, true); }
         else if (e.key.toLowerCase() === 'f') { zoomToActiveHighlight(); }
+        else if (e.key.toLowerCase() === 'w') { toggleFlow(); }
         else if (e.key.toLowerCase() === 'o') { toggleCrossCheckOriginal(); }
         else if (e.key === '0') { fitPageToViewport(); }
         else if (e.key === '1') { setMode('hydro', true); }
