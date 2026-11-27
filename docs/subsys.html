@@ -501,13 +501,13 @@
     <a href="./index.html" class="brand" title="Back to P&ID Markup Explorer">
       <div class="brand-icon">📘</div>
       <div>
-        <div>SUBSYS INTRODUCTION</div>
+        <div id="headerMainLabel">SYSTEM &amp; SUBSYS INTRODUCTION</div>
         <div style="font-size:12.5px;color:#94a3b8;font-weight:500;">CPP Offshore Process Engineering &amp; Equipment Dossier</div>
       </div>
     </a>
 
     <div class="subsys-select-wrap">
-      <select id="subsysSelect" title="Select Subsystem to inspect full process engineering dossier"></select>
+      <select id="subsysSelect" title="Select System (XXXX-YY) or Subsystem (XXXX-YY-ZZ) to inspect full process engineering dossier"></select>
     </div>
 
     <div class="top-actions">
@@ -525,13 +525,14 @@
     <section class="hero">
       <div id="heroAccentBar" class="hero-accent-bar"></div>
       <div class="hero-top">
-        <div>
-          <div class="hero-code-row">
+        <div style="width:100%;">
+          <div class="hero-code-row" style="flex-wrap:wrap;gap:12px;">
             <span id="heroCode" class="hero-code">Loading...</span>
-            <span class="swatch-pill">
+            <span id="heroSwatchWrap" class="swatch-pill">
               <span id="heroSwatch" class="swatch-box"></span>
               <span id="heroRgbText">RGB</span>
             </span>
+            <span id="heroParentAction" style="margin-left:auto;"></span>
           </div>
           <h1 id="heroTitle" class="hero-title"></h1>
           <div class="hero-sysgroup">
@@ -545,7 +546,7 @@
       <div class="kpi-grid">
         <div class="kpi-card">
           <div id="kpiDwgs" class="kpi-val">0</div>
-          <div class="kpi-lbl">P&amp;ID Drawings Traversed</div>
+          <div id="kpiDwgsLbl" class="kpi-lbl">P&amp;ID Drawings Traversed</div>
         </div>
         <div class="kpi-card">
           <div id="kpiEq" class="kpi-val">0</div>
@@ -568,6 +569,15 @@
           <div class="kpi-lbl">Hydrotest Packages (TP)</div>
         </div>
       </div>
+    </section>
+
+    <!-- CONSTITUENT SUBSYSTEMS ARCHITECTURE (VISIBLE FOR SYSTEM INTRODUCTION) -->
+    <section id="subsystemsBreakdownSection" class="section-card" style="display:none;">
+      <div class="sec-header">
+        <h2 class="sec-title">🏛️ Constituent Subsystems Architecture &amp; Color-Coded Scope</h2>
+        <span id="subsBreakdownBadge" class="sec-badge"></span>
+      </div>
+      <div id="subsBreakdownContainer"></div>
     </section>
 
     <!-- PROCESS FLOW BLOCK DIAGRAM -->
@@ -682,6 +692,7 @@
 
   <script>
     let DOSSIERS = null;
+    let SYS_DOSSIERS = null;
     const el = (id) => document.getElementById(id);
 
     function formatMd(str) {
@@ -692,60 +703,173 @@
     }
 
     async function init() {
-      const res = await fetch('./data/subsys_dossiers.json');
-      DOSSIERS = await res.json();
+      const [subRes, sysRes] = await Promise.all([
+        fetch('./data/subsys_dossiers.json'),
+        fetch('./data/system_dossiers.json').catch(() => null),
+      ]);
+      DOSSIERS = await subRes.json();
+      SYS_DOSSIERS = (sysRes && sysRes.ok) ? await sysRes.json() : {};
 
       const sel = el('subsysSelect');
-      const codes = Object.keys(DOSSIERS).sort();
-      sel.innerHTML = codes.map(c => {
-        const d = DOSSIERS[c];
-        return `<option value="${c}">${c} — ${d.desc}</option>`;
-      }).join('');
+      const sysCodes = Object.keys(SYS_DOSSIERS).sort();
+      const subCodes = Object.keys(DOSSIERS).sort();
+
+      let optHtml = '';
+      if (sysCodes.length) {
+        optHtml += `<optgroup label="🏛️ Process Systems (${sysCodes.length} Systems — XXXX-YY)">` +
+          sysCodes.map(c => {
+            const sd = SYS_DOSSIERS[c];
+            return `<option value="sys:${c}">[SYSTEM] ${c} — ${sd.desc} (${sd.subsystems.length} Subsystems)</option>`;
+          }).join('') +
+          `</optgroup>`;
+      }
+      optHtml += `<optgroup label="🔧 Process Subsystems (${subCodes.length} Subsystems — XXXX-YY-ZZ)">` +
+        subCodes.map(c => {
+          const d = DOSSIERS[c];
+          return `<option value="sub:${c}">[SUBSYS] ${c} — ${d.desc}</option>`;
+        }).join('') +
+        `</optgroup>`;
+      sel.innerHTML = optHtml;
 
       const params = new URLSearchParams(location.search);
       const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
-      let initialCode = (params.get('code') || hashParams.get('code') || 'CPPT-50-05').toUpperCase();
-      if (!DOSSIERS[initialCode]) initialCode = codes[0];
+      const wantSys = (params.get('sys') || hashParams.get('sys') || '').toUpperCase();
+      const wantSub = (params.get('code') || hashParams.get('code') || '').toUpperCase();
 
-      sel.value = initialCode;
-      renderDossier(initialCode);
+      if (wantSys && SYS_DOSSIERS[wantSys]) {
+        sel.value = `sys:${wantSys}`;
+        renderDossier('system', wantSys);
+      } else {
+        const initialSub = (wantSub && DOSSIERS[wantSub]) ? wantSub : (DOSSIERS['CPPT-50-05'] ? 'CPPT-50-05' : subCodes[0]);
+        sel.value = `sub:${initialSub}`;
+        renderDossier('subsys', initialSub);
+      }
 
       sel.onchange = () => {
-        const nextCode = sel.value;
-        const url = new URL(location.href);
-        url.searchParams.set('code', nextCode);
-        history.replaceState(null, '', url.toString());
-        renderDossier(nextCode);
+        const [prefix, nextCode] = sel.value.split(':');
+        const kind = prefix === 'sys' ? 'system' : 'subsys';
+        navigateToDossier(kind, nextCode);
       };
     }
 
-    function pidLink(subCode, opts = {}) {
+    function navigateToDossier(kind, code) {
+      const sel = el('subsysSelect');
+      const url = new URL(location.href);
+      if (kind === 'system') {
+        url.searchParams.delete('code');
+        url.searchParams.set('sys', code);
+        sel.value = `sys:${code}`;
+      } else {
+        url.searchParams.delete('sys');
+        url.searchParams.set('code', code);
+        sel.value = `sub:${code}`;
+      }
+      history.replaceState(null, '', url.toString());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderDossier(kind, code);
+    }
+
+    function pidLink(code, opts = {}) {
       const p = new URLSearchParams();
       if (opts.tp) {
         p.set('tp', opts.tp);
+        p.set('mode', opts.mode || 'both');
+      } else if (opts.isSystem) {
+        p.set('system', code);
+        if (opts.subFilter) p.set('subFilter', opts.subFilter);
+        p.set('mode', opts.mode || 'subsys');
       } else {
-        p.set('subsys', subCode);
+        p.set('subsys', code);
+        p.set('mode', opts.mode || 'both');
       }
-      p.set('mode', opts.mode || 'both');
       if (opts.dwg) p.set('dwg', opts.dwg);
       if (opts.eq) p.set('eq', opts.eq);
       p.set('from', 'dossier');
       return `./index.html#${p.toString()}`;
     }
 
-    function renderDossier(code) {
-      const d = DOSSIERS[code];
+    function renderDossier(kind, code) {
+      const isSys = kind === 'system';
+      const d = isSys ? SYS_DOSSIERS[code] : DOSSIERS[code];
       if (!d) return;
-      document.title = `${code} (${d.desc}) — Subsys Introduction`;
 
-      el('heroAccentBar').style.background = d.hex;
+      el('headerMainLabel').textContent = isSys ? 'SYSTEM INTRODUCTION' : 'SUBSYS INTRODUCTION';
+      document.title = `${code} (${d.desc}) — ${isSys ? 'System Introduction' : 'Subsys Introduction'}`;
+
+      const accentColor = isSys ? '#10b981' : d.hex;
+      el('heroAccentBar').style.background = accentColor;
       el('heroCode').textContent = d.code;
-      el('heroSwatch').style.background = d.hex;
-      el('heroRgbText').textContent = `RGB(${d.rgb.join(', ')})`;
+      el('heroSwatch').style.background = accentColor;
+      el('heroRgbText').textContent = isSys
+        ? `SYSTEM (${d.subsystems.length} Subsystems)`
+        : `RGB(${d.rgb.join(', ')})`;
       el('heroTitle').textContent = d.desc;
       el('heroSysGroup').textContent = d.sys_group_title;
       el('heroArea').textContent = d.area_name;
-      el('openPidBtn').href = pidLink(d.code);
+      el('openPidBtn').href = pidLink(d.code, { isSystem: isSys, mode: isSys ? 'subsys' : 'both' });
+      el('openPidBtn').innerHTML = isSys
+        ? `🗺️ Open System on P&amp;ID (${d.subsystems.length} Subsystems Highlighted)`
+        : `🗺️ Open Highlighted P&amp;ID Drawing`;
+
+      // Parent System link when viewing a Subsystem
+      const parentSysCode = !isSys && code.includes('-') ? code.split('-').slice(0, 2).join('-') : null;
+      if (!isSys && parentSysCode && SYS_DOSSIERS[parentSysCode]) {
+        el('heroParentAction').innerHTML = `
+          <button class="btn" style="background:rgba(16,185,129,0.16);border-color:#10b981;color:#a7f3d0;"
+                  onclick="navigateToDossier('system', '${parentSysCode}')">
+            🏛️ View Parent System Introduction (${parentSysCode} — ${SYS_DOSSIERS[parentSysCode].subsystems.length} Subsystems)
+          </button>
+        `;
+      } else {
+        el('heroParentAction').innerHTML = '';
+      }
+
+      // Constituent Subsystems Breakdown (for System Introduction)
+      const subsSec = el('subsystemsBreakdownSection');
+      if (isSys && d.subsystems_detail?.length) {
+        subsSec.style.display = 'flex';
+        el('subsBreakdownBadge').textContent = `${d.subsystems_detail.length} constituent subsystems — distinct color-coded`;
+        el('subsBreakdownContainer').innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Subsystem Code</th>
+                  <th>Subsystem Description &amp; Functional Scope</th>
+                  <th>Key Equipment</th>
+                  <th>Drawings</th>
+                  <th>Piping Lines</th>
+                  <th>Test Packs</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${d.subsystems_detail.map(sd => `
+                  <tr>
+                    <td class="mono" style="white-space:nowrap;">
+                      <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${sd.hex};margin-right:8px;vertical-align:middle;border:1px solid rgba(255,255,255,0.6);"></span>
+                      <a href="javascript:void(0)" onclick="navigateToDossier('subsys', '${sd.code}')" style="color:#fff;text-decoration:none;">${sd.code}</a>
+                    </td>
+                    <td>${sd.desc || 'Process / Utility Subsystem'}</td>
+                    <td class="mono" style="color:#fb923c;">${sd.key_equipment?.length ? sd.key_equipment.join(', ') : 'Header / Piping'}</td>
+                    <td class="mono">${sd.drawings_count}</td>
+                    <td class="mono">${sd.lines_count}</td>
+                    <td class="mono">${sd.tps_count}</td>
+                    <td style="white-space:nowrap;">
+                      <div style="display:inline-flex;gap:8px;">
+                        <button class="btn" style="height:32px;padding:0 11px;font-size:12.5px;" onclick="navigateToDossier('subsys', '${sd.code}')">📘 Dossier</button>
+                        <a class="btn primary" style="height:32px;padding:0 11px;font-size:12.5px;" href="${pidLink(d.code, { isSystem: true, subFilter: sd.code, mode: 'both' })}">🗺️ P&amp;ID</a>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        subsSec.style.display = 'none';
+      }
 
       const nAutoValves =
         d.valves.safety_relief.length +
@@ -756,7 +880,8 @@
         d.instruments.alarms_trips.length +
         d.instruments.local_gauges.length;
 
-      el('kpiDwgs').textContent = d.drawings.length;
+      el('kpiDwgs').textContent = isSys ? `${d.subsystems.length} / ${d.drawings.length}` : d.drawings.length;
+      el('kpiDwgsLbl').textContent = isSys ? 'Subsystems / P&ID Drawings' : 'P&ID Drawings Traversed';
       el('kpiEq').textContent = d.equipment.length;
       el('kpiLines').textContent = d.lines.length;
       el('kpiAutoValves').textContent = nAutoValves;
@@ -766,7 +891,7 @@
       const fd = d.flow_diagram;
       const cols = [
         { cls: 'c1', title: '1. Upstream Feed & Tie-Ins', items: fd.upstream },
-        { cls: 'c2', title: '2. Core Equipment & Piping', items: fd.core },
+        { cls: 'c2', title: isSys ? '2. Constituent Subsystems & Core Units' : '2. Core Equipment & Piping', items: fd.core },
         { cls: 'c3', title: '3. Control & Safety (PSV/SDV/PCV)', items: fd.control_safety },
         { cls: 'c4', title: '4. Downstream Consumers & Drains', items: fd.downstream },
       ];
@@ -798,11 +923,12 @@
             <div class="eq-top">
               <span class="eq-tag">${e.tag}</span>
               <a class="btn" style="height:34px;padding:0 13px;font-size:13px;"
-                 href="${pidLink(d.code, { dwg: e.dwg, eq: e.tag })}">
+                 href="${pidLink(d.code, { isSystem: isSys, dwg: e.dwg, eq: e.tag })}">
                 🎯 Locate on P&amp;ID (${e.dwg})
               </a>
             </div>
             <div class="eq-name">${e.name || 'Process Equipment'}</div>
+            ${isSys && e.subsystems?.length ? `<div style="font-size:13px;color:#6ee7b7;font-family:var(--font-mono);">Subsystem: ${e.subsystems.join(', ')}</div>` : ''}
             ${e.specs && e.specs.length ? `
               <ul class="eq-specs">
                 ${e.specs.map(s => `<li>• ${s}</li>`).join('')}
@@ -813,7 +939,7 @@
       } else {
         el('eqContainer').innerHTML = `
           <div class="prose-item" style="grid-column: 1 / -1;">
-            Subsystem <strong>${d.code}</strong> functions as an interconnecting process/utility distribution piping circuit across ${d.drawings.length} P&amp;ID drawings (refer to the tagged line list, automated valves, and off-page tie-ins below).
+            ${isSys ? 'System' : 'Subsystem'} <strong>${d.code}</strong> functions as an interconnecting process/utility distribution piping circuit across ${d.drawings.length} P&amp;ID drawings (refer to the tagged line list, automated valves, and off-page tie-ins below).
           </div>
         `;
       }
@@ -833,13 +959,13 @@
           ${g.list.length ? `
             <div class="tag-cloud">
               ${g.list.map(v => `
-                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { dwg: v.dwg, eq: v.tag })}" title="Locate on Drawing ${v.dwg}">
+                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { isSystem: isSys, dwg: v.dwg, eq: v.tag })}" title="Locate on Drawing ${v.dwg}${v.subsys ? ' (' + v.subsys + ')' : ''}">
                   <span>${v.tag}</span>
-                  ${v.note ? `<span class="sub-note">[${v.note}]</span>` : ''}
+                  ${v.note ? `<span class="sub-note">[${v.note}]</span>` : (isSys && v.subsys ? `<span class="sub-note">[${v.subsys}]</span>` : '')}
                 </a>
               `).join('')}
             </div>
-          ` : `<div style="font-size:13.5px;color:#64748b;">None in this subsystem circuit</div>`}
+          ` : `<div style="font-size:13.5px;color:#64748b;">None in this circuit</div>`}
         </div>
       `).join('');
 
@@ -857,13 +983,13 @@
           ${g.list.length ? `
             <div class="tag-cloud">
               ${g.list.map(it => `
-                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { dwg: it.dwg, eq: it.tag })}" title="Locate on Drawing ${it.dwg}">
+                <a class="tag-pill ${g.cls}" href="${pidLink(d.code, { isSystem: isSys, dwg: it.dwg, eq: it.tag })}" title="Locate on Drawing ${it.dwg}${it.subsys ? ' (' + it.subsys + ')' : ''}">
                   <span>${it.tag}</span>
-                  ${it.note ? `<span class="sub-note">[${it.note}]</span>` : ''}
+                  ${it.note ? `<span class="sub-note">[${it.note}]</span>` : (isSys && it.subsys ? `<span class="sub-note">[${it.subsys}]</span>` : '')}
                 </a>
               `).join('')}
             </div>
-          ` : `<div style="font-size:13.5px;color:#64748b;">None in this subsystem circuit</div>`}
+          ` : `<div style="font-size:13.5px;color:#64748b;">None in this circuit</div>`}
         </div>
       `).join('');
 
@@ -875,6 +1001,7 @@
               <thead>
                 <tr>
                   <th>Piping Line Number</th>
+                  ${isSys ? '<th>Subsystem</th>' : ''}
                   <th>Nominal Size</th>
                   <th>Fluid Service Code &amp; Description</th>
                   <th>Piping Class</th>
@@ -884,11 +1011,12 @@
               <tbody>
                 ${d.lines.map(ln => `
                   <tr>
-                    <td class="mono"><a href="${pidLink(d.code, { dwg: ln.dwg, eq: ln.line_no })}" style="color:#38bdf8;text-decoration:none;">${ln.line_no}</a></td>
+                    <td class="mono"><a href="${pidLink(d.code, { isSystem: isSys, dwg: ln.dwg, eq: ln.line_no })}" style="color:#38bdf8;text-decoration:none;">${ln.line_no}</a></td>
+                    ${isSys ? `<td class="mono" style="color:#6ee7b7;">${ln.subsys || '—'}</td>` : ''}
                     <td class="mono">${ln.size}</td>
                     <td><span class="mono" style="color:#fb923c;">${ln.fluid_code}</span> — ${ln.fluid_name}</td>
                     <td class="mono">${ln.spec_class}</td>
-                    <td class="mono"><a href="${pidLink(d.code, { dwg: ln.dwg })}" style="color:#94a3b8;">${ln.dwg}</a></td>
+                    <td class="mono"><a href="${pidLink(d.code, { isSystem: isSys, dwg: ln.dwg })}" style="color:#94a3b8;">${ln.dwg}</a></td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -907,6 +1035,7 @@
               <tr>
                 <th>PQPOC Drawing Number</th>
                 <th>Drawing Title</th>
+                ${isSys ? '<th>Subsystems on Sheet</th>' : ''}
                 <th>PDF Page (Sub / Hydro)</th>
                 <th>Grid Zones</th>
               </tr>
@@ -914,8 +1043,9 @@
             <tbody>
               ${d.drawings.map(dw => `
                 <tr>
-                  <td class="mono"><a href="${pidLink(d.code, { dwg: dw.dwg })}" style="color:#38bdf8;text-decoration:none;">${dw.dwg}</a></td>
+                  <td class="mono"><a href="${pidLink(d.code, { isSystem: isSys, dwg: dw.dwg })}" style="color:#38bdf8;text-decoration:none;">${dw.dwg}</a></td>
                   <td>${dw.title || 'PIPING AND INSTRUMENTATION DIAGRAM'}</td>
+                  ${isSys ? `<td class="mono" style="color:#6ee7b7;">${(dw.subsystems || []).join(', ')}</td>` : ''}
                   <td class="mono">Sub: ${dw.subsys_page || '—'} | Hydro: ${dw.hydro_page || '—'}</td>
                   <td class="mono" style="color:#bae6fd;">${(dw.zones || []).join(', ') || '—'}</td>
                 </tr>
@@ -934,6 +1064,7 @@
                 <tr>
                   <th>Direction</th>
                   <th>Off-Page Connector Service Description (FROM / TO)</th>
+                  ${isSys ? '<th>Subsystem</th>' : ''}
                   <th>Connected Drawing</th>
                 </tr>
               </thead>
@@ -946,6 +1077,7 @@
                       </span>
                     </td>
                     <td>${t.desc}</td>
+                    ${isSys ? `<td class="mono" style="color:#6ee7b7;">${t.subsys || '—'}</td>` : ''}
                     <td class="mono"><a href="./index.html#dwg=${t.target_dwg}&mode=both&from=dossier" style="color:#38bdf8;text-decoration:none;">${t.target_dwg}</a></td>
                   </tr>
                 `).join('')}
@@ -959,11 +1091,16 @@
 
       el('tpsBadgeCount').textContent = `${d.tps.length} test packages`;
       if (d.tps.length) {
-        el('tpsContainer').innerHTML = d.tps.map(tp => `
-          <a class="tag-pill tp" href="${pidLink(d.code, { tp, mode: 'both' })}" title="Open highlighted Hydrotest Package ${tp} on P&ID">
-            🧪 ${tp}
-          </a>
-        `).join('');
+        el('tpsContainer').innerHTML = d.tps.map(tpItem => {
+          const tpCode = typeof tpItem === 'string' ? tpItem : tpItem.tp;
+          const tpSub = typeof tpItem === 'object' ? tpItem.subsys : null;
+          return `
+            <a class="tag-pill tp" href="${pidLink(d.code, { tp: tpCode, mode: 'both' })}" title="Open highlighted Hydrotest Package ${tpCode} on P&ID">
+              <span>🧪 ${tpCode}</span>
+              ${tpSub ? `<span class="sub-note">[${tpSub}]</span>` : ''}
+            </a>
+          `;
+        }).join('');
       } else {
         el('tpsContainer').innerHTML = `<div style="font-size:14.5px;color:#94a3b8;">Part of Vendor Package / Unit Control Panel (UCP) scope.</div>`;
       }

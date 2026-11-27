@@ -192,6 +192,7 @@
       letter-spacing: 0.4px;
       flex-shrink: 0;
     }
+    .dd-badge.sys { background: rgba(16, 185, 129, 0.20); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
     .dd-badge.tp { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
     .dd-badge.sub { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.4); }
     .dd-badge.dwg { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
@@ -646,7 +647,7 @@
     }
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 12px;
     }
     .stat-box {
@@ -716,6 +717,7 @@
       }
       .mobile-fab-bar .icon-btn { height: 30px; padding: 0 8px; font-size: 11.5px; }
       .sheet-select { flex: 1; max-width: none; min-width: 140px; height: 28px; font-size: 11.5px; padding: 0 6px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
       .empty-card { padding: 20px 15px; }
       .empty-card h2 { font-size: 17.5px; }
     }
@@ -729,7 +731,7 @@
       <div class="brand-logo">P&amp;ID</div>
       <div>
         <span>CPPT P&amp;ID Explorer</span>
-        <span class="brand-subtitle">Process Subsystem &amp; Hydrotest Markup</span>
+        <span class="brand-subtitle">System, Subsystem &amp; Hydrotest Markup</span>
       </div>
     </div>
 
@@ -737,7 +739,7 @@
       <div class="search-box">
         <span class="search-icon">🔍</span>
         <input id="searchInput" type="text" autocomplete="off"
-               placeholder="Search Hydrotest (TP-...), Subsystem (CPPT-...), system title, or Drawing No..." />
+               placeholder="Search System (CPPT-50), Subsystem (CPPT-50-05), Hydrotest (TP-...), or Drawing No..." />
         <button id="clearSearchBtn" class="clear-btn" title="Clear search">✕</button>
         <span class="kbd-hint">Ctrl+K</span>
       </div>
@@ -746,13 +748,13 @@
 
     <div class="mode-switcher">
       <button class="mode-btn" data-mode="hydro">Hydrotest Only</button>
-      <button class="mode-btn" data-mode="subsys">Subsystem Only</button>
+      <button class="mode-btn" data-mode="subsys">System / Subsystem</button>
       <button class="mode-btn active" data-mode="both">Both (Hydrotest &amp; System)</button>
     </div>
 
     <div class="top-actions">
-      <button id="subsysIntroBtn" class="btn intro-btn" disabled onclick="openSubsysIntroduction()" title="Open full-screen Process Engineering & Equipment Dossier for the selected Subsystem in a new tab">
-        📘 <span>Subsys Introduction</span>
+      <button id="subsysIntroBtn" class="btn intro-btn" disabled onclick="openSubsysIntroduction()" title="Open full-screen Process Engineering & Equipment Dossier for the selected System or Subsystem in a new tab">
+        📘 <span>Introduction</span>
       </button>
       <button id="exportBtn" class="btn primary desktop-only" disabled title="Export or print the currently filtered P&ID sheet">
         📥 <span>Export Sheet</span>
@@ -832,10 +834,10 @@
         <!-- WELCOME EMPTY STATE -->
         <div id="emptyState" class="empty-state">
           <div class="empty-card">
-            <h2>CPPT Offshore P&amp;ID Subsystem &amp; Hydrotest Explorer</h2>
+            <h2>CPPT Offshore P&amp;ID System, Subsystem &amp; Hydrotest Explorer</h2>
             <p>
-              Enter any <b>Hydrotest Package (`TP-...`)</b>, <b>Process Subsystem (`CPPT-...`)</b>, or <b>Drawing Number</b>
-              in the search box above to open <b>only the relevant P&amp;ID sheets</b> and highlight <b>only the searched circuit &amp; boundary flags</b>.
+              Enter any <b>Process System (`CPPT-50`)</b>, <b>Subsystem (`CPPT-50-05`)</b>, <b>Hydrotest Package (`TP-...`)</b>, or <b>Drawing Number</b>
+              in the search box above to open <b>only the relevant P&amp;ID sheets</b> with <b>distinct color-coded circuits &amp; boundary flags</b>.
             </p>
             <div class="stats-grid">
               <div class="stat-box">
@@ -843,8 +845,12 @@
                 <div class="stat-lbl">P&amp;ID Drawings</div>
               </div>
               <div class="stat-box">
+                <div id="statSystems" class="stat-num">60</div>
+                <div class="stat-lbl">Process Systems</div>
+              </div>
+              <div class="stat-box">
                 <div id="statSubs" class="stat-num">167</div>
-                <div class="stat-lbl">Process Subsystems</div>
+                <div class="stat-lbl">Subsystems</div>
               </div>
               <div class="stat-box">
                 <div id="statTps" class="stat-num">1,118</div>
@@ -900,10 +906,17 @@
     const el = (id) => document.getElementById(id);
 
     // Distinct Color System:
-    // - Subsystems use Safety Orange / Amber hues (#f97316, #d97706, #ea580c)
+    // - Single-Subsystem Corridor uses Safety Orange (#f97316)
+    // - Multi-Subsystem / System Mode uses a 20-color DSATUR palette (0 collisions within any System or on any P&ID sheet)
     // - Hydrotest Boundary Flags use Signal Red (#ef4444)
-    // - Hydrotest Test Packs use a 28-color high-contrast jewel palette (completely disjoint from Orange & Red)
+    // - Hydrotest Test Packs use a 28-color DSATUR jewel palette (0 collisions on any P&ID sheet, and dynamically disjoint from active Subsystem colors)
     const SUBSYS_PALETTE = ['#f97316', '#d97706', '#ea580c', '#b45309', '#f59e0b'];
+    const SUBSYS_DISTINCT_PALETTE = [
+      '#ea580c', '#2563eb', '#059669', '#9333ea', '#0891b2',
+      '#db2777', '#ca8a04', '#4f46e5', '#65a30d', '#c026d3',
+      '#0284c7', '#0d9488', '#7c3aed', '#15803d', '#475569',
+      '#86198f', '#4d7c0f', '#1d4ed8', '#a21caf', '#92400e',
+    ];
     const BOUNDARY_FLAG_COLOR = '#ef4444';
     const TP_PALETTE = [
       '#2563eb', // 1. Royal Blue
@@ -936,18 +949,160 @@
       '#7e22ce', // 28. Grape Purple
     ];
 
+    const SYSTEM_GROUP_TITLES = {
+      '04': 'Wellhead & Pipeline Hydraulic Power Unit (HPU / TUTU)',
+      '10': 'Primary Inlet Separation (Train 1 — 50% Capacity)',
+      '11': 'Production & Pipeline Gas Compression Package (Train 1)',
+      '12': 'Triethylene Glycol (TEG) Gas Dehydration & Regeneration (Train 1)',
+      '13': 'Cryogenic Turbo-Expander & Booster Compressor Package (Train 1)',
+      '14': 'Fixed-Bed Mercury Removal Unit (MRU Train 1)',
+      '15': 'Export Pipeline Compressor Suction & Discharge System (Train 1)',
+      '20': 'Primary Inlet Separation (Train 2 — 50% Capacity)',
+      '21': 'Production & Pipeline Gas Compression Package (Train 2)',
+      '22': 'Triethylene Glycol (TEG) Gas Dehydration & Regeneration (Train 2)',
+      '23': 'Cryogenic Turbo-Expander & Booster Compressor Package (Train 2)',
+      '24': 'Fixed-Bed Mercury Removal Unit (MRU Train 2)',
+      '25': 'Export Pipeline Compressor Suction & Discharge System (Train 2)',
+      '30': 'Vapour Recovery Unit (VRU) Compressor Package',
+      '31': 'Sales Gas Custody Transfer Metering & Online Analyzer Shelter',
+      '32': 'Subsea Infield Pipeline Risers, Pig Receivers & Inlet Manifold',
+      '33': 'Sales Gas & Stabilized Condensate Pig Launchers & Export Risers',
+      '34': 'Three-Phase Condensate Separation & Condensate Stabilization Column',
+      '35': 'Stabilized Condensate Transfer & Export Pumping System',
+      '36': 'Produced Water Treatment, Desanding, Hydrocyclone Deoiling & Water Injection',
+      '37': 'High-Pressure Water Injection Supply across Bridge to AQWA',
+      '38': 'Fuel Gas Conditioning Package & High/Low-Pressure Fuel Gas Distribution',
+      '40': 'Utility Gas, Vessel Blanketing & Flare Pilot/Ignition Gas Distribution',
+      '42': 'High-Pressure (HP) Flare Collection Header, KO Drum & Flare Tip',
+      '43': 'Low-Pressure (LP) Flare Collection Header, KO Drum & Flare Tip',
+      '45': 'Non-Hazardous Open Drain Collection Network',
+      '47': 'Segregated LP / MP / HP Closed Drain Headers, Closed Drain Drum & Caisson',
+      '48': 'Hazardous Open Drain Collection Network & Open Drain Caisson Pump',
+      '49': 'CPP Office Building Potable Cold/Hot Water & Sanitary Utilities',
+      '50': 'Instrument Air Desiccant Dryers, Receiver (V-5001) & Distribution',
+      '51': 'Main Air Compressors (3×50%), Utility Air Receiver (V-5101) & Distribution',
+      '52': 'Membrane Nitrogen Generator, HP N2 Booster, Receiver (V-5201) & Distribution',
+      '53': 'Chemical Storage, Metering Injection Skids & Electrochlorination',
+      '54': 'Diesel Fuel Bunkering, Centrifuge Purification, Bulk Storage & Distribution',
+      '55': 'Sanitary Black & Grey Water Collection & Sewage Treatment Unit (STU)',
+      '56': 'Waste Heat Recovery Units (WHRU 1 & 2) & Hot Oil Heating Medium Loop',
+      '57': 'Platform Service / Utility Water Distribution Network',
+      '58': 'Potable Water, Washdown Water & Demineralized Turbine Wash Water System',
+      '60': 'Main Gas Turbine Generator Packages A, B & C (PK-6001 / PK-6002 / PK-6003)',
+      '80': 'Diesel Firewater Pump Packages & Platform Firewater Ring Main Network',
+      '82': 'Automatic Firewater Deluge & Spray Systems (Fire Zones 1 through 8)',
+      '91': 'West & East Offshore Pedestal Cranes',
+    };
+
+    function getSystemCodeFromSubsys(subCode) {
+      if (!subCode) return null;
+      const parts = subCode.split('-');
+      return parts.length >= 2 ? `${parts[0]}-${parts[1]}` : subCode;
+    }
+
+    function buildSystemsHierarchy() {
+      if (!INDEX) return;
+      INDEX.systems = {};
+      for (const s of Object.values(INDEX.subsystems || {})) {
+        const sysCode = getSystemCodeFromSubsys(s.code);
+        s.system = sysCode;
+        if (!INDEX.systems[sysCode]) {
+          const parts = sysCode.split('-');
+          const fac = parts[0] || 'CPPT';
+          const num = parts[1] || '';
+          const baseTitle = SYSTEM_GROUP_TITLES[num] || s.desc || `System ${num}`;
+          const desc = fac !== 'CPPT' ? `${baseTitle} (${fac})` : baseTitle;
+          INDEX.systems[sysCode] = {
+            code: sysCode,
+            desc,
+            hex: '#10b981',
+            subsystems: [],
+            tps: [],
+            dwgSet: new Set(),
+            subPagesCount: 0,
+          };
+        }
+        const sysObj = INDEX.systems[sysCode];
+        sysObj.subsystems.push(s.code);
+        sysObj.subPagesCount += (s.pages || []).length;
+        (s.pages || []).forEach(p => { if (p.dwg) sysObj.dwgSet.add(p.dwg); });
+        (s.tps || []).forEach(tp => {
+          if (!sysObj.tps.includes(tp)) sysObj.tps.push(tp);
+          (INDEX.tps[tp]?.pages || []).forEach(p => { if (p.dwg) sysObj.dwgSet.add(p.dwg); });
+        });
+      }
+      for (const sysObj of Object.values(INDEX.systems)) {
+        sysObj.subsystems.sort();
+        sysObj.tps.sort();
+        sysObj.drawings_count = sysObj.dwgSet.size;
+        delete sysObj.dwgSet;
+      }
+      INDEX.meta.unique_systems = Object.keys(INDEX.systems).length;
+    }
+
     function assignDistinctColors() {
       if (!INDEX) return;
-      // 1) Assign Subsystems distinct Safety Orange color (disjoint from all TP colors)
       const subCodes = Object.keys(INDEX.subsystems || {}).sort();
+      // Default single-subsystem corridor color = Safety Orange
       subCodes.forEach((sc) => {
         INDEX.subsystems[sc].hex = SUBSYS_PALETTE[0];
       });
+
+      // 1) DSATUR Graph Coloring for Subsystems (20 distinct colors):
+      //    HARD constraint = no two Subsystems in the same System (XXXX-YY) OR on the same P&ID sheet share a color!
+      const subHardNeighbors = {};
+      subCodes.forEach(sc => { subHardNeighbors[sc] = new Set(); });
+
+      // Same System (XXXX-YY) adjacency
+      for (const sysObj of Object.values(INDEX.systems || {})) {
+        const subs = sysObj.subsystems || [];
+        for (let i = 0; i < subs.length; i++) {
+          for (let j = i + 1; j < subs.length; j++) {
+            subHardNeighbors[subs[i]].add(subs[j]);
+            subHardNeighbors[subs[j]].add(subs[i]);
+          }
+        }
+      }
+      // Same P&ID sheet adjacency
       for (const spData of Object.values(INDEX.subsys_pages || {})) {
         const pageSubCodes = Object.keys(spData.subsystems || {}).sort();
-        pageSubCodes.forEach((sc, i) => {
-          spData.subsystems[sc].hex = SUBSYS_PALETTE[i % SUBSYS_PALETTE.length];
-        });
+        for (let i = 0; i < pageSubCodes.length; i++) {
+          for (let j = i + 1; j < pageSubCodes.length; j++) {
+            const a = pageSubCodes[i], b = pageSubCodes[j];
+            if (subHardNeighbors[a]) subHardNeighbors[a].add(b);
+            if (subHardNeighbors[b]) subHardNeighbors[b].add(a);
+          }
+        }
+      }
+
+      const subAssigned = {};
+      const subUnassigned = new Set(subCodes);
+      while (subUnassigned.size) {
+        let best = null, bestSat = -1, bestDeg = -1;
+        for (const sc of subUnassigned) {
+          const sat = new Set();
+          for (const nb of subHardNeighbors[sc]) if (subAssigned[nb] !== undefined) sat.add(subAssigned[nb]);
+          const deg = subHardNeighbors[sc].size;
+          if (sat.size > bestSat || (sat.size === bestSat && deg > bestDeg)) {
+            best = sc; bestSat = sat.size; bestDeg = deg;
+          }
+        }
+        const used = new Set();
+        for (const nb of subHardNeighbors[best]) if (subAssigned[nb] !== undefined) used.add(subAssigned[nb]);
+        let chosen = 0;
+        for (let c = 0; c < SUBSYS_DISTINCT_PALETTE.length; c++) {
+          if (!used.has(c)) { chosen = c; break; }
+        }
+        subAssigned[best] = chosen;
+        INDEX.subsystems[best].distinctHex = SUBSYS_DISTINCT_PALETTE[chosen];
+        subUnassigned.delete(best);
+      }
+
+      for (const spData of Object.values(INDEX.subsys_pages || {})) {
+        for (const [sc, sdata] of Object.entries(spData.subsystems || {})) {
+          sdata.hex = SUBSYS_PALETTE[0];
+          sdata.distinctHex = INDEX.subsystems[sc]?.distinctHex || SUBSYS_DISTINCT_PALETTE[0];
+        }
       }
 
       // 2) Build adjacency graph of Test Packs (same P&ID page + same Subsystem)
@@ -979,8 +1134,7 @@
         }
       }
 
-      // DSATUR graph coloring: HARD constraint = no two Test Packs on the same P&ID sheet share a color;
-      // SOFT preference = minimize color reuse inside the same Subsystem.
+      // DSATUR graph coloring for Test Packs
       const assignedIdx = {};
       const allTpCodes = Object.keys(INDEX.tps || {}).sort();
       const unassigned = new Set(allTpCodes);
@@ -1029,12 +1183,14 @@
           HAS_LOCAL_API = true;
         }
         INDEX = await res.json();
+        buildSystemsHierarchy();
         assignDistinctColors();
 
         fetch('/api/index', { method: 'HEAD' }).then(r => { if (r.ok) HAS_LOCAL_API = true; }).catch(() => {});
         fetch('./data/page_tags.json').then(r => r.ok ? r.json() : null).then(d => { PAGE_TAGS = d; }).catch(() => {});
 
         el('statDwgs').textContent = INDEX.meta.unique_drawings;
+        if (el('statSystems')) el('statSystems').textContent = INDEX.meta.unique_systems;
         el('statSubs').textContent = INDEX.meta.unique_subsystems;
         el('statTps').textContent = INDEX.meta.unique_tps.toLocaleString();
 
@@ -1046,22 +1202,49 @@
       }
     }
 
-    function getActiveSubsystemCode() {
+    function getActiveIntroTarget() {
       const tgt = state.target;
       if (!tgt) return null;
-      if (tgt.type === 'subsys') return tgt.code;
-      if (tgt.type === 'tp') return INDEX.tps[tgt.code]?.subsys || null;
+      if (tgt.type === 'system') {
+        if (tgt.subFilter) return { kind: 'subsys', code: tgt.subFilter };
+        return { kind: 'system', code: tgt.code };
+      }
+      if (tgt.type === 'subsys') return { kind: 'subsys', code: tgt.code };
+      if (tgt.type === 'tp') {
+        const sc = INDEX.tps[tgt.code]?.subsys;
+        return sc ? { kind: 'subsys', code: sc } : null;
+      }
       if (tgt.type === 'dwg') {
         const spec = state.matchedPages[state.activePageIdx];
-        if (spec?.subsystems?.length) return spec.subsystems[0];
+        if (spec?.subsystems?.length) return { kind: 'subsys', code: spec.subsystems[0] };
       }
       return null;
     }
 
-    function openSubsysIntroduction(customCode = null) {
-      const code = customCode || getActiveSubsystemCode();
-      if (!code) return;
-      window.open(`./subsys.html?code=${encodeURIComponent(code)}`, '_blank');
+    function updateIntroButtonLabel() {
+      const topIntroBtn = el('subsysIntroBtn');
+      if (!topIntroBtn) return;
+      const info = getActiveIntroTarget();
+      topIntroBtn.disabled = !info;
+      if (!info) {
+        topIntroBtn.innerHTML = '📘 <span>Introduction</span>';
+      } else if (info.kind === 'system') {
+        topIntroBtn.innerHTML = `📘 <span>System Introduction (${info.code})</span>`;
+      } else {
+        topIntroBtn.innerHTML = `📘 <span>Subsys Introduction (${info.code})</span>`;
+      }
+    }
+
+    function openSubsysIntroduction(customCode = null, customKind = null) {
+      if (customCode) {
+        const qParam = customKind === 'system' ? 'sys' : 'code';
+        window.open(`./subsys.html?${qParam}=${encodeURIComponent(customCode)}`, '_blank');
+        return;
+      }
+      const info = getActiveIntroTarget();
+      if (!info) return;
+      const qParam = info.kind === 'system' ? 'sys' : 'code';
+      window.open(`./subsys.html?${qParam}=${encodeURIComponent(info.code)}`, '_blank');
     }
 
     function getOriginalSheetUrl(spec, forceSource = null) {
@@ -1109,7 +1292,8 @@
 
       const m = h.get('mode');
       if (m && ['hydro', 'subsys', 'both'].includes(m)) setMode(m, false);
-      if (h.get('tp') && INDEX.tps[h.get('tp')]) selectTarget('tp', h.get('tp'));
+      if (h.get('system') && INDEX.systems[h.get('system')]) selectTarget('system', h.get('system'), null, h.get('subFilter'), Boolean(m));
+      else if (h.get('tp') && INDEX.tps[h.get('tp')]) selectTarget('tp', h.get('tp'));
       else if (h.get('subsys') && INDEX.subsystems[h.get('subsys')]) selectTarget('subsys', h.get('subsys'), h.get('tpFilter'));
       else if (h.get('dwg') && INDEX.drawings[h.get('dwg')]) selectTarget('dwg', h.get('dwg'));
 
@@ -1137,13 +1321,22 @@
 
     function buildSearchPool() {
       searchPool = [];
+      for (const sys of Object.values(INDEX.systems || {})) {
+        searchPool.push({
+          type: 'system',
+          code: sys.code,
+          hex: sys.hex,
+          searchStr: `${sys.code} ${sys.desc || ''} ${sys.subsystems.join(' ')}`.toUpperCase(),
+          meta: `${sys.desc} • ${sys.subsystems.length} Subsystem(s) • ${sys.drawings_count} Drawings • ${sys.tps.length} Hydrotest TPs`,
+        });
+      }
       for (const s of Object.values(INDEX.subsystems)) {
         searchPool.push({
           type: 'subsys',
           code: s.code,
-          hex: s.hex,
-          searchStr: `${s.code} ${s.desc || ''}`.toUpperCase(),
-          meta: `${s.desc ? s.desc + ' • ' : ''}${s.pages.length} Subsystem sheets • ${s.tps.length} Hydrotest TPs`,
+          hex: s.distinctHex || s.hex,
+          searchStr: `${s.code} ${s.system || ''} ${s.desc || ''}`.toUpperCase(),
+          meta: `${s.desc ? s.desc + ' • ' : ''}System ${s.system} • ${s.pages.length} Subsystem sheets • ${s.tps.length} Hydrotest TPs`,
         });
       }
       for (const t of Object.values(INDEX.tps)) {
@@ -1166,8 +1359,8 @@
       }
     }
 
-    function selectTarget(type, code, tpFilter = null) {
-      state.target = { type, code, tpFilter };
+    function selectTarget(type, code, tpFilter = null, subFilter = null, keepExplicitMode = false) {
+      state.target = { type, code, tpFilter, subFilter };
       state.crossCheckOrig = false;
       state.origSource = 'auto';
       el('crossCheckOrigBtn').classList.remove('orig-active');
@@ -1177,7 +1370,14 @@
       el('clearSearchBtn').style.display = 'inline-flex';
       el('searchDropdown').classList.remove('open');
 
-      if (type === 'subsys') {
+      if (type === 'system') {
+        const sysObj = INDEX.systems[code];
+        if (sysObj && !keepExplicitMode) {
+          // Default System search to clean System / Subsystem mode showing distinct Subsystem colors
+          if (sysObj.subPagesCount > 0) setMode('subsys', false);
+          else if (sysObj.tps.length > 0) setMode('hydro', false);
+        }
+      } else if (type === 'subsys') {
         const sObj = INDEX.subsystems[code];
         if (sObj) {
           if (state.mode === 'hydro' && sObj.tps.length === 0 && sObj.pages.length > 0) setMode('subsys', false);
@@ -1213,13 +1413,10 @@
       el('equipInput').disabled = true;
       el('equipInput').value = '';
       el('equipCount').textContent = '';
-      el('sheetSelect').innerHTML = '<option value="">No P&amp;ID sheet selected — Search a Subsystem or Hydrotest Package above</option>';
+      el('sheetSelect').innerHTML = '<option value="">No P&amp;ID sheet selected — Search a System, Subsystem, or Hydrotest Package above</option>';
       el('sheetSelect').disabled = true;
       el('toolbarZones').innerHTML = '';
-      if (el('subsysIntroBtn')) {
-        el('subsysIntroBtn').disabled = true;
-        el('subsysIntroBtn').innerHTML = '📘 <span>Subsys Introduction</span>';
-      }
+      updateIntroButtonLabel();
       updateUrlHash();
       updateToolbarButtons();
     }
@@ -1437,6 +1634,142 @@
             }
           }
         }
+      } else if (tgt.type === 'system') {
+        const sysObj = INDEX.systems[tgt.code];
+        const activeSubs = tgt.subFilter ? [tgt.subFilter] : (sysObj?.subsystems || []);
+        const activeSubSet = new Set(activeSubs);
+        const activeTps = [];
+        for (const sc of activeSubs) {
+          for (const tp of (INDEX.subsystems[sc]?.tps || [])) {
+            if (!activeTps.includes(tp)) activeTps.push(tp);
+          }
+        }
+        const activeTpSet = new Set(activeTps);
+
+        if (mode === 'subsys') {
+          for (const spData of Object.values(INDEX.subsys_pages)) {
+            const matchedSubsHere = Object.keys(spData.subsystems || {}).filter(k => activeSubSet.has(k));
+            if (!matchedSubsHere.length) continue;
+            const sp = spData.page;
+            const dwg = spData.dwg;
+            const hp = dwg ? (INDEX.drawings[dwg]?.hydro_pages?.[0] || null) : null;
+            const labelBoxes = [], fullBoxes = [], swatches = [];
+            const zones = new Set();
+            for (const sc of matchedSubsHere) {
+              const sd = spData.subsystems[sc];
+              (sd.labels || []).forEach(l => { labelBoxes.push(l); zones.add(l.zone); });
+              if (sd.full_bbox) fullBoxes.push(sd.full_bbox);
+              swatches.push(sd.distinctHex || sd.hex);
+            }
+            pages.push({
+              dwg,
+              title: spData.title || INDEX.drawings[dwg]?.title || '',
+              hydro_page: hp,
+              subsys_page: sp,
+              base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+              tps: [],
+              subsystems: matchedSubsHere,
+              zones: [...zones].sort(),
+              labelBoxes,
+              focusBox: unionNormBoxes(fullBoxes),
+              swatches: [...new Set(swatches)],
+            });
+          }
+          pages.sort((a, b) => a.subsys_page - b.subsys_page);
+        } else if (mode === 'hydro') {
+          for (const hpData of Object.values(INDEX.hydro_pages)) {
+            const matchedTpsHere = Object.keys(hpData.tps || {}).filter(k => activeTpSet.has(k));
+            if (!matchedTpsHere.length) continue;
+            const hp = hpData.page;
+            const dwg = hpData.dwg;
+            const sp = dwg ? (INDEX.drawings[dwg]?.subsys_pages?.[0] || null) : null;
+            const labelBoxes = [], fullBoxes = [], swatches = [];
+            const zones = new Set();
+            for (const tpCode of matchedTpsHere) {
+              const td = hpData.tps[tpCode];
+              (td.labels || []).forEach(l => { labelBoxes.push(l); zones.add(l.zone); });
+              if (td.full_bbox) fullBoxes.push(td.full_bbox);
+              swatches.push(td.hex);
+            }
+            pages.push({
+              dwg,
+              title: hpData.title || INDEX.drawings[dwg]?.title || '',
+              hydro_page: hp,
+              subsys_page: sp,
+              base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+              tps: matchedTpsHere,
+              subsystems: [],
+              zones: [...zones].sort(),
+              labelBoxes,
+              focusBox: unionNormBoxes(fullBoxes),
+              swatches: [...new Set(swatches)],
+            });
+          }
+          pages.sort((a, b) => a.hydro_page - b.hydro_page);
+        } else {
+          const dwgOrder = [];
+          const seenDwgs = new Set();
+          for (const sc of activeSubs) {
+            for (const pRef of (INDEX.subsystems[sc]?.pages || [])) {
+              if (pRef.dwg && !seenDwgs.has(pRef.dwg)) { seenDwgs.add(pRef.dwg); dwgOrder.push(pRef.dwg); }
+            }
+          }
+          for (const hpData of Object.values(INDEX.hydro_pages)) {
+            const matchedTpsHere = Object.keys(hpData.tps || {}).filter(k => activeTpSet.has(k));
+            if (matchedTpsHere.length && hpData.dwg && !seenDwgs.has(hpData.dwg)) {
+              seenDwgs.add(hpData.dwg);
+              dwgOrder.push(hpData.dwg);
+            }
+          }
+
+          for (const dwg of dwgOrder) {
+            const dInfo = INDEX.drawings[dwg];
+            const sp = dInfo?.subsys_pages?.[0] || null;
+            const spData = sp ? INDEX.subsys_pages[String(sp)] : null;
+            const matchedSubsHere = spData ? Object.keys(spData.subsystems || {}).filter(k => activeSubSet.has(k)) : [];
+
+            let hpCandidates = (dInfo?.hydro_pages || []).filter(hpNum => {
+              const hd = INDEX.hydro_pages[String(hpNum)];
+              return hd && Object.keys(hd.tps || {}).some(k => activeTpSet.has(k));
+            });
+            if (!hpCandidates.length && dInfo?.hydro_pages?.length) hpCandidates = [dInfo.hydro_pages[0]];
+            if (!hpCandidates.length) hpCandidates = [null];
+
+            for (const hp of hpCandidates) {
+              const hpData = hp ? INDEX.hydro_pages[String(hp)] : null;
+              const matchedTpsHere = hpData ? Object.keys(hpData.tps || {}).filter(k => activeTpSet.has(k)) : [];
+              const labelBoxes = [], fullBoxes = [], swatches = [];
+              const zones = new Set();
+
+              for (const sc of matchedSubsHere) {
+                const sd = spData.subsystems[sc];
+                (sd.labels || []).forEach(l => { labelBoxes.push(l); zones.add(l.zone); });
+                if (sd.full_bbox) fullBoxes.push(sd.full_bbox);
+                swatches.push(sd.distinctHex || sd.hex);
+              }
+              for (const tpCode of matchedTpsHere) {
+                const td = hpData.tps[tpCode];
+                (td.labels || []).forEach(l => { labelBoxes.push(l); zones.add(l.zone); });
+                if (td.full_bbox) fullBoxes.push(td.full_bbox);
+                swatches.push(td.hex);
+              }
+
+              pages.push({
+                dwg,
+                title: hpData?.title || spData?.title || dInfo?.title || '',
+                hydro_page: hp,
+                subsys_page: sp,
+                base_hydro_page: resolveHydroBasePage(hp, sp, dwg),
+                tps: matchedTpsHere,
+                subsystems: matchedSubsHere,
+                zones: [...zones].sort(),
+                labelBoxes,
+                focusBox: unionNormBoxes(fullBoxes),
+                swatches: [...new Set(swatches)],
+              });
+            }
+          }
+        }
       } else if (tgt.type === 'dwg') {
         const dInfo = INDEX.drawings[tgt.code];
         if (dInfo) {
@@ -1503,20 +1836,63 @@
       const bar = el('subBar');
       const tgt = state.target;
       bar.innerHTML = '';
-      const activeSub = getActiveSubsystemCode();
-      const topIntroBtn = el('subsysIntroBtn');
-      if (topIntroBtn) {
-        topIntroBtn.disabled = !activeSub;
-        topIntroBtn.innerHTML = activeSub
-          ? `📘 <span>Subsys Introduction (${activeSub})</span>`
-          : `📘 <span>Subsys Introduction</span>`;
-      }
+      updateIntroButtonLabel();
       if (!tgt) { bar.classList.remove('visible'); return; }
 
-      if (tgt.type === 'tp') {
+      if (tgt.type === 'system') {
+        const sysObj = INDEX.systems[tgt.code];
+        if (!sysObj) { bar.classList.remove('visible'); return; }
+        bar.classList.add('visible');
+
+        const sysBadge = document.createElement('span');
+        sysBadge.className = 'chip';
+        sysBadge.style.cssText = 'border-color:#10b981;background:rgba(16,185,129,0.16);color:#a7f3d0;font-weight:700;cursor:default;';
+        sysBadge.innerHTML = `<span class="chip-dot" style="background:#10b981"></span>System: ${sysObj.code}`;
+        sysBadge.title = sysObj.desc || '';
+        bar.appendChild(sysBadge);
+
+        if (tgt.subFilter) {
+          const sysIntroChip = document.createElement('button');
+          sysIntroChip.className = 'chip';
+          sysIntroChip.style.cssText = 'border-color:#a78bfa;background:rgba(124,58,237,0.18);color:#ddd6fe;';
+          sysIntroChip.innerHTML = `📘 System Intro (${sysObj.code}) ↗`;
+          sysIntroChip.onclick = () => openSubsysIntroduction(sysObj.code, 'system');
+          bar.appendChild(sysIntroChip);
+        }
+
+        const lbl = document.createElement('span');
+        lbl.className = 'subbar-label';
+        lbl.textContent = 'Subsystems:';
+        bar.appendChild(lbl);
+
+        const allChip = document.createElement('button');
+        allChip.className = 'chip' + (!tgt.subFilter ? ' active' : '');
+        allChip.textContent = `All Subsystems (${sysObj.subsystems.length})`;
+        allChip.onclick = () => {
+          state.target.subFilter = null;
+          updateIntroButtonLabel();
+          recomputeMatchedPages(false, state.matchedPages[state.activePageIdx]?.dwg);
+        };
+        bar.appendChild(allChip);
+
+        for (const sc of sysObj.subsystems) {
+          const sObj = INDEX.subsystems[sc];
+          const c = document.createElement('button');
+          c.className = 'chip' + (tgt.subFilter === sc ? ' active' : '');
+          c.innerHTML = `<span class="chip-dot" style="background:${sObj?.distinctHex || '#ea580c'}"></span>${sc}`;
+          c.title = `${sc}${sObj?.desc ? ' — ' + sObj.desc : ''}`;
+          c.onclick = () => {
+            state.target.subFilter = sc;
+            updateIntroButtonLabel();
+            recomputeMatchedPages(true);
+          };
+          bar.appendChild(c);
+        }
+      } else if (tgt.type === 'tp') {
         const tpObj = INDEX.tps[tgt.code];
         const parentSub = tpObj?.subsys;
         const subObj = parentSub ? INDEX.subsystems[parentSub] : null;
+        const parentSys = getSystemCodeFromSubsys(parentSub);
         bar.classList.add('visible');
 
         const tpBadge = document.createElement('span');
@@ -1529,14 +1905,33 @@
           const openSubBtn = document.createElement('button');
           openSubBtn.className = 'chip';
           openSubBtn.style.cssText = 'border-color:#f97316;background:rgba(249,115,22,0.14);color:#fed7aa;';
-          openSubBtn.innerHTML = `<span class="chip-dot" style="background:${subObj.hex}"></span>Subsystem: ${parentSub} (View All ${subObj.tps.length} TPs)`;
+          openSubBtn.innerHTML = `<span class="chip-dot" style="background:${subObj.hex}"></span>Subsystem: ${parentSub} (${subObj.tps.length} TPs)`;
           openSubBtn.onclick = () => selectTarget('subsys', parentSub);
           bar.appendChild(openSubBtn);
         }
+        if (parentSys && INDEX.systems[parentSys]) {
+          const openSysBtn = document.createElement('button');
+          openSysBtn.className = 'chip';
+          openSysBtn.style.cssText = 'border-color:#10b981;background:rgba(16,185,129,0.14);color:#a7f3d0;';
+          openSysBtn.innerHTML = `<span class="chip-dot" style="background:#10b981"></span>System: ${parentSys} (${INDEX.systems[parentSys].subsystems.length} Subs)`;
+          openSysBtn.onclick = () => selectTarget('system', parentSys);
+          bar.appendChild(openSysBtn);
+        }
       } else if (tgt.type === 'subsys') {
         const subObj = INDEX.subsystems[tgt.code];
+        const parentSys = getSystemCodeFromSubsys(tgt.code);
+        bar.classList.add('visible');
+
+        if (parentSys && INDEX.systems[parentSys]) {
+          const openSysBtn = document.createElement('button');
+          openSysBtn.className = 'chip';
+          openSysBtn.style.cssText = 'border-color:#10b981;background:rgba(16,185,129,0.14);color:#a7f3d0;';
+          openSysBtn.innerHTML = `<span class="chip-dot" style="background:#10b981"></span>System: ${parentSys} (${INDEX.systems[parentSys].subsystems.length} Subs)`;
+          openSysBtn.onclick = () => selectTarget('system', parentSys);
+          bar.appendChild(openSysBtn);
+        }
+
         if (subObj && subObj.tps.length > 0 && state.mode !== 'subsys') {
-          bar.classList.add('visible');
           const subBadge = document.createElement('span');
           subBadge.className = 'chip';
           subBadge.style.cssText = 'border-color:#f97316;background:rgba(249,115,22,0.16);color:#fed7aa;font-weight:700;cursor:default;';
@@ -1565,13 +1960,10 @@
             bar.appendChild(c);
           }
         } else if (subObj?.desc) {
-          bar.classList.add('visible');
           const lbl = document.createElement('span');
           lbl.className = 'subbar-label';
           lbl.innerHTML = `<span class="chip-dot" style="display:inline-block;vertical-align:middle;margin-right:6px;background:${subObj.hex || '#f97316'}"></span>Subsystem <b>${tgt.code}</b> — ${subObj.desc}`;
           bar.appendChild(lbl);
-        } else {
-          bar.classList.remove('visible');
         }
       } else if (tgt.type === 'dwg') {
         const dInfo = INDEX.drawings[tgt.code];
@@ -1595,8 +1987,8 @@
           for (const s of subs) {
             const c = document.createElement('button');
             c.className = 'chip' + (tgt.tpFilter === s ? ' active' : '');
-            const sHex = INDEX.subsys_pages[String(sp)]?.subsystems?.[s]?.hex || INDEX.subsystems[s]?.hex || '#f97316';
-            c.innerHTML = `<span class="chip-dot" style="background:${sHex}"></span>SUB: ${s}`;
+            const sHex = INDEX.subsystems[s]?.distinctHex || '#ea580c';
+            c.innerHTML = `<span class="chip-dot" style="background:${sHex}"></span>${s}`;
             c.onclick = () => { state.target.tpFilter = s; recomputeMatchedPages(false); };
             bar.appendChild(c);
           }
@@ -1682,15 +2074,8 @@
         sBtn.classList.toggle('orig-active', curSrc === 'subsys');
       }
 
-      // Ensure Subsys Introduction button reflects the active sheet's subsystem
-      const activeSub = getActiveSubsystemCode();
-      const topIntroBtn = el('subsysIntroBtn');
-      if (topIntroBtn) {
-        topIntroBtn.disabled = !activeSub;
-        topIntroBtn.innerHTML = activeSub
-          ? `📘 <span>Subsys Introduction (${activeSub})</span>`
-          : `📘 <span>Subsys Introduction</span>`;
-      }
+      // Ensure Introduction button reflects the active System or Subsystem
+      updateIntroButtonLabel();
 
       updateToolbarButtons();
 
@@ -1882,19 +2267,31 @@
         const hpData = spec.hydro_page ? INDEX.hydro_pages[String(spec.hydro_page)] : null;
         const occupiedBoxes = [];
 
-        // 1) SUBSYSTEM MARKUP LAYER (Dedicated Safety Orange / Amber Corridor, disjoint from all Test Pack colors)
+        const multiSubContext = Boolean(
+          state.target?.type === 'system' ||
+          state.target?.type === 'dwg' ||
+          spec.subsystems.length > 1
+        );
+        const subColorMap = {};
+        const usedSubColorsOnSheet = new Set();
+
+        // 1) SUBSYSTEM MARKUP LAYER
         if (state.mode !== 'hydro' && spData && spec.subsystems.length) {
           const isCorridor = state.mode === 'both' && spec.tps.length > 0;
           spec.subsystems.forEach((subCode, sIdx) => {
             const sdata = spData.subsystems?.[subCode];
             if (!sdata) return;
-            const subColor = sdata.hex || SUBSYS_PALETTE[sIdx % SUBSYS_PALETTE.length];
+            const subColor = multiSubContext
+              ? (INDEX.subsystems[subCode]?.distinctHex || sdata.distinctHex || SUBSYS_DISTINCT_PALETTE[sIdx % SUBSYS_DISTINCT_PALETTE.length])
+              : (sdata.hex || SUBSYS_PALETTE[0]);
+            subColorMap[subCode] = subColor;
+            usedSubColorsOnSheet.add(subColor.toLowerCase());
             for (const g of (sdata.polys || [])) {
               appendGeomNode(
                 svg,
                 g,
                 isCorridor ? 'pipe-corridor' : 'pipe-line',
-                isCorridor ? 12.5 : 4.6,
+                isCorridor ? 13.0 : 4.8,
                 subColor
               );
             }
@@ -1904,12 +2301,20 @@
           });
         }
 
-        // 2) HYDROTEST PACKAGE MARKUP LAYER (Each Test Pack rendered in its own unique color, with Red boundary flags on top)
+        // 2) HYDROTEST PACKAGE MARKUP LAYER (Each Test Pack rendered in a unique color disjoint from active Subsystem colors)
+        const tpColorMap = {};
+        const usedTpColorsOnSheet = new Set();
         if (state.mode !== 'subsys' && hpData && spec.tps.length) {
           spec.tps.forEach((tpCode, tIdx) => {
             const tdata = hpData.tps?.[tpCode];
             if (!tdata) return;
-            const tpColor = INDEX.tps[tpCode]?.hex || tdata.hex || TP_PALETTE[tIdx % TP_PALETTE.length];
+            let tpColor = INDEX.tps[tpCode]?.hex || tdata.hex || TP_PALETTE[tIdx % TP_PALETTE.length];
+            if (usedSubColorsOnSheet.has(tpColor.toLowerCase()) || usedTpColorsOnSheet.has(tpColor.toLowerCase())) {
+              const alt = TP_PALETTE.find(c => !usedSubColorsOnSheet.has(c.toLowerCase()) && !usedTpColorsOnSheet.has(c.toLowerCase()));
+              if (alt) tpColor = alt;
+            }
+            tpColorMap[tpCode] = tpColor;
+            usedTpColorsOnSheet.add(tpColor.toLowerCase());
             for (const g of (tdata.polys || [])) {
               appendGeomNode(svg, g, 'pipe-line', 4.4, tpColor);
             }
@@ -1923,13 +2328,13 @@
           }
         }
 
-        // 3) LABELS LAYER (Each Test Pack label box & leader arrow color-matched to its pipe color; Subsystem label in Safety Orange)
+        // 3) LABELS LAYER (Color-matched labels for every Test Pack and every Subsystem)
         if (state.showLabels) {
           if (state.mode !== 'subsys' && hpData && spec.tps.length) {
             spec.tps.forEach((tpCode, tIdx) => {
               const tdata = hpData.tps?.[tpCode];
               if (!tdata) return;
-              const tpColor = INDEX.tps[tpCode]?.hex || tdata.hex || TP_PALETTE[tIdx % TP_PALETTE.length];
+              const tpColor = tpColorMap[tpCode] || INDEX.tps[tpCode]?.hex || TP_PALETTE[tIdx % TP_PALETTE.length];
               for (const lb of (tdata.labels || [])) {
                 appendLabelBox(svg, lb, tpCode, tpColor, tpColor, 'rgba(255, 255, 255, 0.88)', occupiedBoxes);
               }
@@ -1939,9 +2344,13 @@
             spec.subsystems.forEach((subCode, sIdx) => {
               const sdata = spData.subsystems?.[subCode];
               if (!sdata) return;
-              const subColor = sdata.hex || SUBSYS_PALETTE[sIdx % SUBSYS_PALETTE.length];
+              const subColor = subColorMap[subCode] || (multiSubContext
+                ? (INDEX.subsystems[subCode]?.distinctHex || SUBSYS_DISTINCT_PALETTE[sIdx % SUBSYS_DISTINCT_PALETTE.length])
+                : SUBSYS_PALETTE[0]);
+              const txtCol = multiSubContext ? subColor : '#9a3412';
+              const bgCol = multiSubContext ? 'rgba(255, 255, 255, 0.91)' : 'rgba(255, 237, 213, 0.92)';
               for (const lb of (sdata.labels || [])) {
-                appendLabelBox(svg, lb, subCode, subColor, '#9a3412', 'rgba(255, 237, 213, 0.92)', occupiedBoxes);
+                appendLabelBox(svg, lb, subCode, subColor, txtCol, bgCol, occupiedBoxes);
               }
             });
           }
@@ -2193,21 +2602,24 @@
           else if (codeU.includes(q)) scored.push([2, item]);
           else if (item.searchStr.includes(q)) scored.push([3, item]);
         }
-        scored.sort((a, b) => a[0] - b[0] || a[1].code.localeCompare(b[1].code));
-        currentMatches = scored.slice(0, 40).map(s => s[1]);
+        const typeOrder = { system: 0, subsys: 1, tp: 2, dwg: 3 };
+        scored.sort((a, b) => a[0] - b[0] || (typeOrder[a[1].type] ?? 9) - (typeOrder[b[1].type] ?? 9) || a[1].code.localeCompare(b[1].code));
+        currentMatches = scored.slice(0, 45).map(s => s[1]);
         ddIdx = currentMatches.length ? 0 : -1;
 
         if (!currentMatches.length) {
-          dd.innerHTML = `<div style="padding:14px;color:#94a3b8;font-size:13.5px;">No matching Subsystem, Hydrotest Package, or Drawing found for "${input.value}"</div>`;
+          dd.innerHTML = `<div style="padding:14px;color:#94a3b8;font-size:13.5px;">No matching System, Subsystem, Hydrotest Package, or Drawing found for "${input.value}"</div>`;
           dd.classList.add('open');
           return;
         }
 
+        const badgeCls = { system: 'sys', subsys: 'sub', tp: 'tp', dwg: 'dwg' };
+        const badgeLbl = { system: 'System', subsys: 'Subsystem', tp: 'Hydrotest', dwg: 'Drawing' };
         dd.innerHTML = currentMatches.map((m, i) => `
           <div class="dd-item ${i === 0 ? 'active' : ''}" data-idx="${i}">
             <span class="dd-swatch" style="background:${m.hex}"></span>
-            <span class="dd-badge ${m.type === 'tp' ? 'tp' : m.type === 'subsys' ? 'sub' : 'dwg'}">
-              ${m.type === 'tp' ? 'Hydrotest' : m.type === 'subsys' ? 'Subsystem' : 'Drawing'}
+            <span class="dd-badge ${badgeCls[m.type] || 'dwg'}">
+              ${badgeLbl[m.type] || 'Drawing'}
             </span>
             <div class="dd-main">
               <div class="dd-code">${m.code}</div>
