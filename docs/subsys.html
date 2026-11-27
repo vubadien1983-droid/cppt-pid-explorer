@@ -615,6 +615,15 @@
       </div>
     </section>
 
+    <!-- PFD HEAT & MATERIAL BALANCE OPERATING ENVELOPE (WHEN MAPPED TO OFFICIAL CPP TOPSIDE PFD) -->
+    <section id="pfdEnvelopeSection" class="section-card" style="display:none;border-color:rgba(56,189,248,0.45);background:linear-gradient(135deg,rgba(14,26,48,0.96),rgba(15,35,62,0.92));">
+      <div class="sec-header">
+        <h2 class="sec-title">🌡️ Official PFD Operating Conditions (P / T / Flowrate) &amp; Equipment Train</h2>
+        <span id="pfdRefBadge" class="sec-badge" style="color:#7dd3fc;border-color:rgba(56,189,248,0.4);"></span>
+      </div>
+      <div id="pfdEnvelopeContent" class="prose-list"></div>
+    </section>
+
     <!-- CONSTITUENT SUBSYSTEMS ARCHITECTURE (VISIBLE FOR SYSTEM INTRODUCTION) -->
     <section id="subsystemsBreakdownSection" class="section-card" style="display:none;">
       <div class="sec-header">
@@ -809,8 +818,8 @@
 
     async function init() {
       const [subRes, sysRes] = await Promise.all([
-        fetch('./data/subsys_dossiers.json'),
-        fetch('./data/system_dossiers.json').catch(() => null),
+        fetch('./data/subsys_dossiers.json?v=2'),
+        fetch('./data/system_dossiers.json?v=2').catch(() => null),
       ]);
       DOSSIERS = await subRes.json();
       SYS_DOSSIERS = (sysRes && sysRes.ok) ? await sysRes.json() : {};
@@ -1021,6 +1030,21 @@
         `;
       } else {
         el('heroParentAction').innerHTML = '';
+      }
+
+      // Official PFD Operating Conditions & Equipment Flow Chain Banner
+      const pfdSec = el('pfdEnvelopeSection');
+      if (pfdSec) {
+        if (d.pfd_ref && d.pfd_operating_envelope) {
+          pfdSec.style.display = 'flex';
+          el('pfdRefBadge').textContent = d.pfd_ref;
+          el('pfdEnvelopeContent').innerHTML = `
+            <div class="prose-item"><strong>Operating Pressure, Temperature &amp; Capacity Envelope:</strong> ${formatMd(d.pfd_operating_envelope)}</div>
+            <div class="prose-item flow"><strong>PFD Equipment-to-Equipment Flow Chain:</strong> ${formatMd(d.pfd_flow_chain || '')}</div>
+          `;
+        } else {
+          pfdSec.style.display = 'none';
+        }
       }
 
       // Constituent Subsystems Breakdown (for System Introduction)
