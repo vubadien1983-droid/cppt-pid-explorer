@@ -89,9 +89,9 @@
     /* SEARCH BAR */
     .search-wrap {
       position: relative;
-      flex: 1;
-      min-width: 240px;
-      max-width: 520px;
+      flex: 1 1 240px;
+      min-width: 200px;
+      max-width: 420px;
     }
     .search-box {
       display: flex;
@@ -99,8 +99,8 @@
       background: #131e34;
       border: 1.5px solid var(--border-strong);
       border-radius: 10px;
-      padding: 0 12px;
-      height: 42px;
+      padding: 0 11px;
+      height: 40px;
       transition: all 0.16s ease;
     }
     .search-box:focus-within {
@@ -109,22 +109,329 @@
       box-shadow: 0 0 0 3px var(--accent-glow);
     }
     .search-icon {
-      font-size: 14.5px;
+      font-size: 14px;
       color: var(--text-muted);
-      margin-right: 9px;
+      margin-right: 8px;
+      flex-shrink: 0;
     }
-    #searchInput {
+    #searchInput, #globalTagInput {
       flex: 1;
       background: transparent;
       border: none;
       outline: none;
       color: #fff;
       font-family: var(--font-sans);
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 500;
       min-width: 0;
     }
-    #searchInput::placeholder { color: #64748b; }
+    #searchInput::placeholder, #globalTagInput::placeholder { color: #64748b; }
+
+    /* GLOBAL 158-P&ID TAG & PIPING LINE SEARCH BAR */
+    .tag-search-wrap {
+      position: relative;
+      flex: 1 1 250px;
+      min-width: 210px;
+      max-width: 430px;
+    }
+    .tag-search-box {
+      display: flex;
+      align-items: center;
+      background: linear-gradient(180deg, #102136 0%, #0d1b2d 100%);
+      border: 1.5px solid rgba(16, 185, 129, 0.45);
+      border-radius: 10px;
+      padding: 0 11px;
+      height: 40px;
+      transition: all 0.16s ease;
+    }
+    .tag-search-box:focus-within {
+      border-color: #34d399;
+      background: #132842;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);
+    }
+    .gt-count-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      margin-left: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .gt-count-pill.show { display: inline-flex; }
+    .gt-count-pill:hover { background: rgba(16, 185, 129, 0.36); color: #fff; }
+
+    /* PERSISTENT GLOBAL TAG SEARCH RESULTS PANEL (STAYS OPEN UNTIL USER CLICKS CLOSE) */
+    .gt-panel {
+      position: fixed;
+      top: 58px;
+      left: 240px;
+      width: min(700px, calc(100vw - 24px));
+      max-height: calc(100vh - 72px);
+      background: rgba(14, 23, 41, 0.98);
+      backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(52, 211, 153, 0.48);
+      border-radius: 14px;
+      box-shadow: 0 26px 70px rgba(0, 0, 0, 0.84), 0 0 0 1px rgba(15, 23, 42, 0.9);
+      display: none;
+      flex-direction: column;
+      z-index: 350;
+      overflow: hidden;
+    }
+    .gt-panel.open { display: flex; }
+    .gt-panel.minimized .gt-cats,
+    .gt-panel.minimized .gt-list,
+    .gt-panel.minimized .gt-footer {
+      display: none;
+    }
+    .gt-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(14, 165, 233, 0.10) 100%);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      flex-shrink: 0;
+    }
+    .gt-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .gt-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ecfdf5;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gt-subtitle {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 1px;
+    }
+    .gt-hdr-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .gt-hdr-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.36);
+      color: #e2e8f0;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.14s;
+    }
+    .gt-hdr-btn:hover { background: #263859; color: #fff; border-color: #94a3b8; }
+    .gt-hdr-btn.close-btn {
+      background: rgba(225, 29, 72, 0.18);
+      border-color: rgba(244, 63, 94, 0.48);
+      color: #fda4af;
+    }
+    .gt-hdr-btn.close-btn:hover {
+      background: #e11d48;
+      border-color: #fb7185;
+      color: #fff;
+    }
+    .gt-cats {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      background: #0b1322;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      overflow-x: auto;
+      flex-shrink: 0;
+      scrollbar-width: thin;
+    }
+    .gt-cat-btn {
+      background: #152238;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      color: #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.12s;
+    }
+    .gt-cat-btn:hover { border-color: #34d399; color: #fff; }
+    .gt-cat-btn.active {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: #34d399;
+      color: #ecfdf5;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.22);
+    }
+    .gt-cat-cnt {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      opacity: 0.86;
+    }
+    .gt-list {
+      flex: 1;
+      overflow-y: auto;
+      max-height: min(56vh, 520px);
+      divide-y: 1px solid rgba(255,255,255,0.04);
+      scrollbar-width: thin;
+    }
+    .gt-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      text-decoration: none;
+      color: inherit;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.10);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .gt-row:hover, .gt-row.active {
+      background: #1d2f4d;
+    }
+    .gt-row.visited {
+      background: rgba(16, 185, 129, 0.07);
+    }
+    .gt-row.visited:hover, .gt-row.visited.active {
+      background: rgba(16, 185, 129, 0.15);
+    }
+    .gt-cat-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      flex-shrink: 0;
+      min-width: 60px;
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+    .gt-cat-0 { background: rgba(245, 158, 11, 0.20); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .gt-cat-1 { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.42); }
+    .gt-cat-2 { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.42); }
+    .gt-cat-3 { background: rgba(16, 185, 129, 0.20); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .gt-cat-4 { background: rgba(168, 85, 247, 0.20); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.45); }
+    .gt-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .gt-tag-line {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .gt-tag-code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .gt-tag-code mark, .gt-desc mark {
+      background: rgba(250, 204, 21, 0.32);
+      color: #fef08a;
+      border-radius: 3px;
+      padding: 0 2px;
+    }
+    .gt-desc {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+    .gt-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: #94a3b8;
+      margin-top: 3px;
+    }
+    .gt-dwg {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .gt-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+    }
+    .gt-pill.sub {
+      background: rgba(249, 115, 22, 0.16);
+      color: #fdba74;
+      border: 1px solid rgba(249, 115, 22, 0.34);
+    }
+    .gt-open-act {
+      flex-shrink: 0;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: rgba(14, 165, 233, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #bae6fd;
+      white-space: nowrap;
+      transition: all 0.12s;
+    }
+    .gt-row:hover .gt-open-act {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+    .gt-row.visited .gt-open-act {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+    }
+    .gt-footer {
+      padding: 6px 14px;
+      background: #09101d;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
     .clear-btn {
       background: rgba(255,255,255,0.1);
       border: none;
@@ -547,7 +854,7 @@
       pointer-events: none;
       mix-blend-mode: multiply;
     }
-    #flowSvg {
+    #flowSvg, #pinSvg {
       position: absolute;
       top: 0;
       left: 0;
@@ -560,6 +867,64 @@
       --flow-dart-dur: 1.35s;
       --flow-bidir-dur: 1.8s;
     }
+
+    /* TARGET BEACON OVERLAY FOR DEEP-LINKED TAGS (OPENED FROM GLOBAL 158-P&ID TAG SEARCH) */
+    @keyframes targetBeaconRadar {
+      0%   { transform: scale(0.86); stroke-opacity: 0.95; }
+      70%  { transform: scale(1.42); stroke-opacity: 0.08; }
+      100% { transform: scale(1.48); stroke-opacity: 0; }
+    }
+    @keyframes targetBeaconFrame {
+      0%, 100% { stroke: #ef4444; stroke-width: 3.2px; }
+      50%      { stroke: #f59e0b; stroke-width: 4.4px; }
+    }
+    .target-beacon-radar {
+      fill: none;
+      stroke: #ef4444;
+      stroke-width: 2.8px;
+      transform-box: fill-box;
+      transform-origin: center;
+      vector-effect: non-scaling-stroke;
+      animation: targetBeaconRadar 1.75s ease-out infinite;
+    }
+    .target-beacon-frame {
+      fill: rgba(250, 204, 21, 0.24);
+      stroke: #ef4444;
+      stroke-width: 3.2px;
+      vector-effect: non-scaling-stroke;
+      animation: targetBeaconFrame 1.35s ease-in-out infinite;
+    }
+    .pinned-tag-hud {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(225, 29, 72, 0.16);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      color: #ffe4e6;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.28);
+    }
+    .pinned-tag-hud:hover { background: rgba(225, 29, 72, 0.28); color: #fff; }
+    .pinned-tag-dismiss {
+      background: rgba(255,255,255,0.14);
+      border: none;
+      color: #fff;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      font-size: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pinned-tag-dismiss:hover { background: #e11d48; }
 
     /* SCADA PROCESS FLOW STREAM & DIRECTIONAL CHEVRON ANIMATIONS (SYSTEM & SUBSYSTEM ONLY) */
     @keyframes scadaFlowDash {
@@ -783,8 +1148,8 @@
     }
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
     }
     .stat-box {
       background: rgba(30, 41, 59, 0.72);
@@ -829,9 +1194,17 @@
       .topbar { padding: 6px 8px; gap: 6px; }
       .brand > div:not(.brand-logo), .brand-subtitle, .kbd-hint { display: none; }
       .brand-logo { width: 34px; height: 34px; font-size: 11.5px; }
-      .search-wrap { order: 0; flex: 1; min-width: 120px; max-width: none; }
-      .search-box { height: 36px; padding: 0 9px; }
-      #searchInput { font-size: 13px; }
+      .search-wrap { order: 0; flex: 1 1 140px; min-width: 120px; max-width: none; }
+      .tag-search-wrap { order: 3; width: 100%; max-width: none; min-width: 0; }
+      .search-box, .tag-search-box { height: 36px; padding: 0 9px; }
+      #searchInput, #globalTagInput { font-size: 13px; }
+      .gt-panel {
+        left: 6px !important;
+        right: 6px !important;
+        width: auto !important;
+        max-height: calc(100vh - 104px);
+      }
+      .gt-list { max-height: calc(100vh - 230px); }
       .top-actions { margin-left: 0; gap: 5px; }
       .btn { height: 36px; padding: 0 9px; font-size: 12px; }
       .mode-switcher { order: 4; width: 100%; justify-content: space-between; padding: 2px; }
@@ -875,11 +1248,22 @@
       <div class="search-box">
         <span class="search-icon">🔍</span>
         <input id="searchInput" type="text" autocomplete="off"
-               placeholder="Search System (CPPT-50), Subsystem (CPPT-50-05), Hydrotest (TP-...), or Drawing No..." />
+               placeholder="System (CPPT-50), Subsys, TP-..., or Drawing..." />
         <button id="clearSearchBtn" class="clear-btn" title="Clear search">✕</button>
         <span class="kbd-hint">Ctrl+K</span>
       </div>
       <div id="searchDropdown" class="dropdown"></div>
+    </div>
+
+    <div id="globalTagWrap" class="tag-search-wrap" title="Search any Equipment, Tank, Filter, Vessel, Valve, Exchanger, Instrument, or Piping Line across all 158 P&ID sheets">
+      <div class="tag-search-box">
+        <span class="search-icon">⚙️</span>
+        <input id="globalTagInput" type="text" autocomplete="off"
+               placeholder="Search Equip, Valve, Inst, Piping Line (158 P&IDs)..." />
+        <span id="gtCountPill" class="gt-count-pill" title="Click to show/expand tag search results">0</span>
+        <button id="clearGlobalTagBtn" class="clear-btn" title="Clear tag search & close list">✕</button>
+        <span class="kbd-hint">Ctrl+G</span>
+      </div>
     </div>
 
     <div class="mode-switcher">
@@ -898,6 +1282,30 @@
     </div>
   </header>
 
+  <!-- PERSISTENT GLOBAL 158-P&ID TAG & PIPING LINE SEARCH PANEL (STAYS OPEN UNTIL USER CLICKS CLOSE) -->
+  <div id="globalTagPanel" class="gt-panel" role="region" aria-label="Global P&ID Tag and Piping Line Search Results">
+    <div class="gt-header">
+      <div class="gt-title-wrap">
+        <div id="gtHeaderTitle" class="gt-title">🎯 Global Tag &amp; Piping Search (158 P&amp;IDs)</div>
+        <div id="gtHeaderSub" class="gt-subtitle">Select any item to open its exact P&amp;ID location in a new tab — this list stays open until closed</div>
+      </div>
+      <div class="gt-hdr-actions">
+        <button id="minGlobalTagPanelBtn" type="button" class="gt-hdr-btn" title="Minimize or expand results list without losing search">
+          <span id="minGlobalTagLabel">— Minimize</span>
+        </button>
+        <button id="closeGlobalTagPanelBtn" type="button" class="gt-hdr-btn close-btn" title="Close search results list">
+          ✕ Close
+        </button>
+      </div>
+    </div>
+    <div id="gtCatBar" class="gt-cats"></div>
+    <div id="globalTagList" class="gt-list"></div>
+    <div id="gtFooter" class="gt-footer">
+      <span id="gtFooterLeft">Showing 0 results</span>
+      <span>↗ Opens in new browser tab at exact tag coordinates</span>
+    </div>
+  </div>
+
   <!-- SUB-FILTER CHIP BAR -->
   <div id="subBar" class="subbar"></div>
 
@@ -913,6 +1321,7 @@
           </select>
           <button id="nextPageBtn" class="icon-btn" disabled title="Next matched drawing (→)">▶</button>
           <div id="toolbarZones" class="toolbar-zones"></div>
+          <div id="pinnedTagHud" class="pinned-tag-hud" style="display:none;" title="Click to re-center camera on pinned tag"></div>
         </div>
 
         <div class="vt-controls">
@@ -985,8 +1394,8 @@
           <div class="empty-card">
             <h2>CPPT Offshore P&amp;ID System, Subsystem &amp; Hydrotest Explorer</h2>
             <p>
-              Enter any <b>Process System (`CPPT-50`)</b>, <b>Subsystem (`CPPT-50-05`)</b>, <b>Hydrotest Package (`TP-...`)</b>, or <b>Drawing Number</b>
-              in the search box above to open <b>only the relevant P&amp;ID sheets</b> with <b>distinct color-coded circuits &amp; boundary flags</b>.
+              Search any <b>Process System (`CPPT-50`)</b>, <b>Subsystem (`CPPT-50-05`)</b>, <b>Hydrotest (`TP-...`)</b>, or use the
+              <b>Global Tag &amp; Piping Search</b> above to locate any <b>Equipment, Tank, Filter, Vessel, Valve (`FCV-5403`), Instrument (`LG-5406`), or Piping Line</b> across all 158 P&amp;IDs.
             </p>
             <div class="stats-grid">
               <div class="stat-box">
@@ -1005,15 +1414,20 @@
                 <div id="statTps" class="stat-num">1,118</div>
                 <div class="stat-lbl">Hydrotest Packages</div>
               </div>
+              <div class="stat-box">
+                <div id="statGlobalTags" class="stat-num" style="color:#34d399;">19,291</div>
+                <div class="stat-lbl">Tags &amp; Piping Lines</div>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- DRAWING STAGE: CLEAN BASE IMAGE + VECTOR SVG OVERLAY + SCADA FLOW OVERLAY -->
+        <!-- DRAWING STAGE: CLEAN BASE IMAGE + VECTOR SVG OVERLAY + SCADA FLOW OVERLAY + TARGET PIN OVERLAY -->
         <div id="stage" class="stage" style="display:none;">
           <img id="pidImage" alt="P&ID Base Sheet" />
           <svg id="markupSvg" viewBox="0 0 2384 1684" preserveAspectRatio="none"></svg>
           <svg id="flowSvg" viewBox="0 0 2384 1684" preserveAspectRatio="none"></svg>
+          <svg id="pinSvg" viewBox="0 0 2384 1684" preserveAspectRatio="none"></svg>
         </div>
       </div>
     </main>
@@ -1023,8 +1437,32 @@
     let INDEX = null;
     let PAGE_TAGS = null;
     let FLOW_DATA = null;
+    let GLOBAL_TAGS = null;
+    let GT_LOAD_PROMISE = null;
+    let gtTagU = null;
+    let gtTagNorm = null;
     let HAS_LOCAL_API = false;
     let searchPool = [];
+
+    const GT_PAGE_SIZE = 60;
+    const GT_CAT_META = [
+      { id: 0, label: 'Equip', pill: '🛢️ Equip' },
+      { id: 1, label: 'Piping', pill: '📏 Piping' },
+      { id: 2, label: 'Valve', pill: '⚙️ Valves' },
+      { id: 3, label: 'Inst', pill: '📟 Inst' },
+      { id: 4, label: 'Spec/TP', pill: '🔩 Spec/TP' },
+    ];
+    let gtState = {
+      query: '',
+      catFilter: -1,         // -1 = All, 0..4 = category
+      allMatches: [],        // array of item indices in GLOBAL_TAGS.items
+      filteredMatches: [],   // filtered by catFilter
+      catCounts: [0, 0, 0, 0, 0],
+      renderedCount: 0,
+      activeIdx: -1,
+      minimized: false,
+      openedKeys: new Set(),
+    };
 
     const SVG_W = 2384;
     const SVG_H = 1684;
@@ -1051,6 +1489,8 @@
       loadedImgUrl: null,
       preserveTransformOnLoad: false,
       pendingFocusBox: null,
+      pendingTagZoomBox: null,
+      pinnedTagTarget: null, // { tag, cat, zone, sub, dwg, sp, box: [x0, y0, x1, y1], desc }
       // Equipment search
       equipHits: [],
       equipIdx: 0,
@@ -1354,9 +1794,545 @@
         buildSearchPool();
         bindEvents();
         applyUrlHash();
+        scheduleGlobalTagsPreload();
       } finally {
         el('loadingPill').classList.remove('show');
       }
+    }
+
+    /* ==================== GLOBAL 158-P&ID TAG & PIPING LINE SEARCH ENGINE ==================== */
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function highlightMatchHtml(text, rawQuery) {
+      const str = String(text || '');
+      const qU = String(rawQuery || '').trim().toUpperCase();
+      if (!qU || !str) return escapeHtml(str);
+
+      const sU = str.toUpperCase();
+      const directIdx = sU.indexOf(qU);
+      if (directIdx >= 0) {
+        return (
+          escapeHtml(str.slice(0, directIdx)) +
+          '<mark>' + escapeHtml(str.slice(directIdx, directIdx + qU.length)) + '</mark>' +
+          escapeHtml(str.slice(directIdx + qU.length))
+        );
+      }
+
+      const qNorm = qU.replace(/[\s"\-]/g, '');
+      if (qNorm.length >= 2) {
+        let sNorm = '';
+        const origMap = [];
+        for (let i = 0; i < sU.length; i++) {
+          const ch = sU[i];
+          if (ch !== ' ' && ch !== '"' && ch !== '-') {
+            sNorm += ch;
+            origMap.push(i);
+          }
+        }
+        const nIdx = sNorm.indexOf(qNorm);
+        if (nIdx >= 0) {
+          const oStart = origMap[nIdx];
+          const oEnd = origMap[nIdx + qNorm.length - 1] + 1;
+          return (
+            escapeHtml(str.slice(0, oStart)) +
+            '<mark>' + escapeHtml(str.slice(oStart, oEnd)) + '</mark>' +
+            escapeHtml(str.slice(oEnd))
+          );
+        }
+      }
+      return escapeHtml(str);
+    }
+
+    function scheduleGlobalTagsPreload() {
+      const trigger = () => { ensureGlobalTagsLoaded(); };
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(trigger, { timeout: 2200 });
+      } else {
+        setTimeout(trigger, 900);
+      }
+    }
+
+    async function ensureGlobalTagsLoaded() {
+      if (GLOBAL_TAGS) return GLOBAL_TAGS;
+      if (GT_LOAD_PROMISE) return GT_LOAD_PROMISE;
+      GT_LOAD_PROMISE = (async () => {
+        try {
+          const res = await fetch('./data/global_tags.json?v=1');
+          if (!res.ok) return null;
+          const data = await res.json();
+          const items = data.items || [];
+          const n = items.length;
+          const uArr = new Array(n);
+          const normArr = new Array(n);
+          for (let i = 0; i < n; i++) {
+            const u = String(items[i][0] || '').toUpperCase();
+            uArr[i] = u;
+            normArr[i] = u.replace(/[\s"\-]/g, '');
+          }
+          gtTagU = uArr;
+          gtTagNorm = normArr;
+          GLOBAL_TAGS = data;
+          if (el('statGlobalTags') && data.meta?.total_items) {
+            el('statGlobalTags').textContent = data.meta.total_items.toLocaleString();
+          }
+          return data;
+        } catch (err) {
+          console.error('Failed loading global_tags.json:', err);
+          return null;
+        } finally {
+          GT_LOAD_PROMISE = null;
+        }
+      })();
+      return GT_LOAD_PROMISE;
+    }
+
+    function positionGlobalTagPanel() {
+      const panel = el('globalTagPanel');
+      const wrap = el('globalTagWrap');
+      const topbar = document.querySelector('.topbar');
+      if (!panel || !wrap || !topbar) return;
+      const topRect = topbar.getBoundingClientRect();
+      panel.style.top = `${Math.max(48, Math.round(topRect.bottom + 6))}px`;
+      if (window.innerWidth > 920) {
+        const wRect = wrap.getBoundingClientRect();
+        const panelW = Math.min(700, window.innerWidth - 24);
+        const leftPx = Math.max(12, Math.min(Math.round(wRect.left), window.innerWidth - panelW - 12));
+        panel.style.left = `${leftPx}px`;
+      }
+    }
+
+    function openGlobalTagPanel(expand = true) {
+      const panel = el('globalTagPanel');
+      if (!panel) return;
+      positionGlobalTagPanel();
+      panel.classList.add('open');
+      if (expand && gtState.minimized) {
+        setGlobalTagPanelMinimized(false);
+      }
+    }
+
+    function closeGlobalTagPanel() {
+      const panel = el('globalTagPanel');
+      if (panel) panel.classList.remove('open');
+    }
+
+    function setGlobalTagPanelMinimized(minVal) {
+      gtState.minimized = Boolean(minVal);
+      const panel = el('globalTagPanel');
+      const lbl = el('minGlobalTagLabel');
+      if (panel) panel.classList.toggle('minimized', gtState.minimized);
+      if (lbl) lbl.textContent = gtState.minimized ? '▢ Expand' : '— Minimize';
+    }
+
+    function buildTagDeepLinkHref(itemIdx) {
+      const it = GLOBAL_TAGS.items[itemIdx];
+      const tag = it[0];
+      const cat = it[1];
+      const pageEntry = GLOBAL_TAGS.pages[it[2]] || [1, '', ''];
+      const sp = pageEntry[0];
+      const dwg = pageEntry[1];
+      const sub = GLOBAL_TAGS.subs[it[3]] || '';
+      const boxStr = `${it[4]},${it[5]},${it[6]},${it[7]}`;
+      const zone = it[8] || '';
+      const desc = it[9] || '';
+      const params = new URLSearchParams();
+      params.set('from', 'tagsearch');
+      params.set('dwg', dwg);
+      params.set('sp', String(sp));
+      if (sub) params.set('sub', sub);
+      params.set('tag', tag);
+      params.set('cat', String(cat));
+      if (zone) params.set('zone', zone);
+      if (desc) params.set('desc', desc);
+      params.set('box', boxStr);
+      return `${location.pathname}${location.search}#${params.toString()}`;
+    }
+
+    function renderGlobalTagCategoryBar() {
+      const bar = el('gtCatBar');
+      if (!bar) return;
+      const total = gtState.allMatches.length;
+      const pills = [
+        `<button type="button" class="gt-cat-btn ${gtState.catFilter === -1 ? 'active' : ''}" data-cat="-1">All <span class="gt-cat-cnt">(${total.toLocaleString()})</span></button>`
+      ];
+      for (const cm of GT_CAT_META) {
+        const cnt = gtState.catCounts[cm.id] || 0;
+        pills.push(
+          `<button type="button" class="gt-cat-btn ${gtState.catFilter === cm.id ? 'active' : ''}" data-cat="${cm.id}">${cm.pill} <span class="gt-cat-cnt">(${cnt.toLocaleString()})</span></button>`
+        );
+      }
+      bar.innerHTML = pills.join('');
+      bar.querySelectorAll('.gt-cat-btn').forEach(btn => {
+        btn.onclick = () => {
+          gtState.catFilter = Number(btn.dataset.cat);
+          applyGlobalTagCatFilter();
+        };
+      });
+    }
+
+    function applyGlobalTagCatFilter() {
+      if (!GLOBAL_TAGS) return;
+      if (gtState.catFilter === -1) {
+        gtState.filteredMatches = gtState.allMatches;
+      } else {
+        const want = gtState.catFilter;
+        const items = GLOBAL_TAGS.items;
+        gtState.filteredMatches = gtState.allMatches.filter(idx => items[idx][1] === want);
+      }
+      gtState.renderedCount = 0;
+      gtState.activeIdx = gtState.filteredMatches.length ? 0 : -1;
+      renderGlobalTagCategoryBar();
+      const listEl = el('globalTagList');
+      if (listEl) {
+        listEl.innerHTML = '';
+        listEl.scrollTop = 0;
+      }
+      appendGlobalTagRows(GT_PAGE_SIZE);
+    }
+
+    function appendGlobalTagRows(batchSize) {
+      const listEl = el('globalTagList');
+      if (!listEl || !GLOBAL_TAGS) return;
+      const total = gtState.filteredMatches.length;
+
+      if (total === 0) {
+        listEl.innerHTML = `<div style="padding:20px 16px;color:#94a3b8;font-size:13px;text-align:center;">No matching items in this category for "<b>${escapeHtml(gtState.query)}</b>".</div>`;
+        if (el('gtFooterLeft')) el('gtFooterLeft').textContent = '0 results';
+        return;
+      }
+
+      const start = gtState.renderedCount;
+      if (start >= total) return;
+      const end = Math.min(total, start + batchSize);
+      const frag = document.createDocumentFragment();
+      const items = GLOBAL_TAGS.items;
+      const pages = GLOBAL_TAGS.pages;
+      const subs = GLOBAL_TAGS.subs;
+      const totalSheets = GLOBAL_TAGS.meta?.total_pages || 158;
+
+      for (let pos = start; pos < end; pos++) {
+        const itemIdx = gtState.filteredMatches[pos];
+        const it = items[itemIdx];
+        const tag = it[0];
+        const cat = it[1];
+        const pEntry = pages[it[2]] || [1, '', ''];
+        const sp = pEntry[0];
+        const dwg = pEntry[1];
+        const dwgTitle = pEntry[2] || '';
+        const sub = subs[it[3]] || '';
+        const zone = it[8] || '';
+        const desc = it[9] || '';
+        const visitKey = `${itemIdx}`;
+        const isVisited = gtState.openedKeys.has(visitKey);
+        const catInfo = GT_CAT_META[cat] || GT_CAT_META[0];
+
+        const a = document.createElement('a');
+        a.className = `gt-row${pos === gtState.activeIdx ? ' active' : ''}${isVisited ? ' visited' : ''}`;
+        a.href = buildTagDeepLinkHref(itemIdx);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.dataset.pos = String(pos);
+        a.dataset.vkey = visitKey;
+
+        const descHtml = desc
+          ? `<span class="gt-desc" title="${escapeHtml(desc)}">— ${highlightMatchHtml(desc, gtState.query)}</span>`
+          : '';
+        const subHtml = sub ? `<span class="gt-pill sub">${escapeHtml(sub)}</span>` : '';
+        const zoneHtml = zone ? `<span class="gt-pill">Zone ${escapeHtml(zone)}</span>` : '';
+        const titleHtml = dwgTitle ? `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;">• ${escapeHtml(dwgTitle)}</span>` : '';
+
+        a.innerHTML = `
+          <span class="gt-cat-badge gt-cat-${cat}">${catInfo.label}</span>
+          <div class="gt-main">
+            <div class="gt-tag-line">
+              <span class="gt-tag-code">${highlightMatchHtml(tag, gtState.query)}</span>
+              ${descHtml}
+            </div>
+            <div class="gt-meta">
+              <span class="gt-dwg">${highlightMatchHtml(dwg, gtState.query)}</span>
+              <span class="gt-pill">p.${sp}/${totalSheets}</span>
+              ${zoneHtml}
+              ${subHtml}
+              ${titleHtml}
+            </div>
+          </div>
+          <span class="gt-open-act">${isVisited ? '✓ Opened ↗' : 'Open Tab ↗'}</span>
+        `;
+
+        a.addEventListener('click', () => {
+          // Do NOT preventDefault: allow native <a target="_blank"> to open new tab cleanly while keeping this list open!
+          gtState.openedKeys.add(visitKey);
+          a.classList.add('visited');
+          const act = a.querySelector('.gt-open-act');
+          if (act) act.textContent = '✓ Opened ↗';
+        });
+
+        frag.appendChild(a);
+      }
+
+      listEl.appendChild(frag);
+      gtState.renderedCount = end;
+      if (el('gtFooterLeft')) {
+        el('gtFooterLeft').textContent = `Showing ${end.toLocaleString()} of ${total.toLocaleString()} matching items (scroll for more)`;
+      }
+    }
+
+    async function runGlobalTagSearch() {
+      const raw = el('globalTagInput').value;
+      const qTrim = raw.trim();
+      el('clearGlobalTagBtn').style.display = qTrim ? 'inline-flex' : 'none';
+
+      if (!qTrim) {
+        gtState.query = '';
+        gtState.allMatches = [];
+        gtState.filteredMatches = [];
+        gtState.catCounts = [0, 0, 0, 0, 0];
+        el('gtCountPill').classList.remove('show');
+        closeGlobalTagPanel();
+        return;
+      }
+
+      openGlobalTagPanel(true);
+
+      if (!GLOBAL_TAGS) {
+        el('gtHeaderTitle').textContent = '⏳ Indexing 158 P&ID sheets...';
+        el('globalTagList').innerHTML = '<div style="padding:20px;color:#bae6fd;font-size:13px;text-align:center;">Loading 19,291 equipment, valve, instrument &amp; piping tags...</div>';
+        await ensureGlobalTagsLoaded();
+        if (!GLOBAL_TAGS) {
+          el('globalTagList').innerHTML = '<div style="padding:20px;color:#fda4af;font-size:13px;text-align:center;">Could not load global tag database.</div>';
+          return;
+        }
+        // Re-check latest input in case user kept typing while loading
+        if (el('globalTagInput').value.trim() !== qTrim) {
+          return runGlobalTagSearch();
+        }
+      }
+
+      gtState.query = qTrim;
+      const qU = qTrim.toUpperCase();
+      const qNorm = qU.replace(/[\s"\-]/g, '');
+      const hasNorm = qNorm.length >= 2;
+
+      const items = GLOBAL_TAGS.items;
+      const pages = GLOBAL_TAGS.pages;
+      const len = items.length;
+      const tier0 = [], tier1 = [], tier2 = [], tier3 = [];
+      const counts = [0, 0, 0, 0, 0];
+
+      for (let i = 0; i < len; i++) {
+        const tU = gtTagU[i];
+        const tN = gtTagNorm[i];
+        let tier = -1;
+
+        if (tU === qU || (hasNorm && tN === qNorm)) {
+          tier = 0;
+        } else if (tU.startsWith(qU) || (hasNorm && tN.startsWith(qNorm))) {
+          tier = 1;
+        } else if (tU.includes(qU) || (hasNorm && tN.includes(qNorm))) {
+          tier = 2;
+        } else {
+          const desc = items[i][9];
+          if (desc && desc.toUpperCase().includes(qU)) {
+            tier = 3;
+          } else if (qU.length >= 3) {
+            const dwg = pages[items[i][2]]?.[1];
+            if (dwg && dwg.toUpperCase().includes(qU)) tier = 3;
+          }
+        }
+
+        if (tier >= 0) {
+          counts[items[i][1]] = (counts[items[i][1]] || 0) + 1;
+          if (tier === 0) tier0.push(i);
+          else if (tier === 1) tier1.push(i);
+          else if (tier === 2) tier2.push(i);
+          else tier3.push(i);
+        }
+      }
+
+      // items[] is already pre-sorted by (cat, tag, page); apply natural numeric collator for focused result sets
+      const numCmp = (window.GT_COLLATOR || (window.GT_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }))).compare;
+      const sortBucket = (arr) => {
+        if (arr.length <= 1 || arr.length > 800) return arr;
+        return arr.sort((a, b) => {
+          const ca = items[a][1], cb = items[b][1];
+          if (ca !== cb) return ca - cb;
+          const cmp = numCmp(gtTagU[a], gtTagU[b]);
+          return cmp !== 0 ? cmp : (items[a][2] - items[b][2]);
+        });
+      };
+      sortBucket(tier0);
+      sortBucket(tier1);
+      sortBucket(tier2);
+      sortBucket(tier3);
+
+      gtState.allMatches = tier0.concat(tier1, tier2, tier3);
+      gtState.catCounts = counts;
+      if (gtState.catFilter !== -1 && counts[gtState.catFilter] === 0 && gtState.allMatches.length > 0) {
+        gtState.catFilter = -1;
+      }
+
+      const totalHits = gtState.allMatches.length;
+      el('gtHeaderTitle').textContent = `🎯 Found ${totalHits.toLocaleString()} match${totalHits === 1 ? '' : 'es'} for "${qTrim}" across 158 P&IDs`;
+      const pill = el('gtCountPill');
+      pill.textContent = `${totalHits.toLocaleString()} hits`;
+      pill.classList.add('show');
+
+      applyGlobalTagCatFilter();
+    }
+
+    function updatePinnedTagHud() {
+      const hud = el('pinnedTagHud');
+      if (!hud) return;
+      const pin = state.pinnedTagTarget;
+      const activeSpec = state.matchedPages[state.activePageIdx];
+      if (!pin || !activeSpec || activeSpec.dwg !== pin.dwg) {
+        hud.style.display = 'none';
+        hud.innerHTML = '';
+        return;
+      }
+      hud.style.display = 'inline-flex';
+      hud.innerHTML = `
+        <span>🎯 ${escapeHtml(pin.tag)}${pin.zone ? ' • Zone ' + escapeHtml(pin.zone) : ''}</span>
+        <button type="button" class="pinned-tag-dismiss" title="Dismiss target pin">✕</button>
+      `;
+      hud.onclick = (e) => {
+        if (e.target.closest('.pinned-tag-dismiss')) {
+          e.stopPropagation();
+          state.pinnedTagTarget = null;
+          updatePinnedTagHud();
+          renderVectorMarkupSvg();
+          return;
+        }
+        zoomToTagTarget(pin.box);
+      };
+    }
+
+    function zoomToTagTarget(box) {
+      if (!box || !state.imgW || !state.imgH) return;
+      const vp = el('viewport');
+      const vw = vp.clientWidth;
+      const vh = vp.clientHeight;
+      const isMobile = window.innerWidth < 920;
+      const tagW = Math.max(28, (box[2] - box[0]) * state.imgW);
+      const tagH = Math.max(24, (box[3] - box[1]) * state.imgH);
+      const fitW = tagW + (isMobile ? 230 : 460);
+      const fitH = tagH + (isMobile ? 260 : 340);
+      const minZ = isMobile ? 1.15 : 1.55;
+      const maxZ = isMobile ? 1.85 : 2.35;
+      const targetZoom = Math.max(minZ, Math.min(maxZ, Math.min((vw * 0.88) / fitW, (vh * 0.84) / fitH)));
+      const cx = ((box[0] + box[2]) / 2) * state.imgW;
+      const cy = ((box[1] + box[3]) / 2) * state.imgH;
+      state.zoom = targetZoom;
+      state.panX = vw / 2 - cx * state.zoom;
+      state.panY = vh / 2 - cy * state.zoom;
+      applyTransform();
+    }
+
+    function renderPinnedTagSvg(spec) {
+      const pinSvg = el('pinSvg');
+      if (!pinSvg) return;
+      pinSvg.innerHTML = '';
+      const pin = state.pinnedTagTarget;
+      if (!pin || !spec || spec.dwg !== pin.dwg || state.cleanPidPeek) return;
+
+      const [nx0, ny0, nx1, ny1] = pin.box;
+      const x0 = nx0 * SVG_W, y0 = ny0 * SVG_H;
+      const x1 = nx1 * SVG_W, y1 = ny1 * SVG_H;
+      const cx = (x0 + x1) / 2;
+      const cy = (y0 + y1) / 2;
+      const pad = 7;
+      const bw = Math.max(26, x1 - x0) + pad * 2;
+      const bh = Math.max(24, y1 - y0) + pad * 2;
+      const bx = cx - bw / 2;
+      const by = cy - bh / 2;
+
+      // 1) Pulsing outer radar ring
+      pinSvg.appendChild(createSvgEl('rect', {
+        x: (bx - 8).toFixed(1),
+        y: (by - 8).toFixed(1),
+        width: (bw + 16).toFixed(1),
+        height: (bh + 16).toFixed(1),
+        rx: 9,
+        class: 'target-beacon-radar',
+      }));
+
+      // 2) Crisp glowing target reticle frame
+      pinSvg.appendChild(createSvgEl('rect', {
+        x: bx.toFixed(1),
+        y: by.toFixed(1),
+        width: bw.toFixed(1),
+        height: bh.toFixed(1),
+        rx: 6,
+        class: 'target-beacon-frame',
+      }));
+
+      // 3) Precision CAD reticle ticks on 4 sides
+      const tick = 9;
+      for (const [tx1, ty1, tx2, ty2] of [
+        [cx, by - tick, cx, by],
+        [cx, by + bh, cx, by + bh + tick],
+        [bx - tick, cy, bx, cy],
+        [bx + bw, cy, bx + bw + tick, cy],
+      ]) {
+        pinSvg.appendChild(createSvgEl('line', {
+          x1: tx1.toFixed(1),
+          y1: ty1.toFixed(1),
+          x2: tx2.toFixed(1),
+          y2: ty2.toFixed(1),
+          stroke: '#ef4444',
+          'stroke-width': 2.2,
+          'stroke-linecap': 'round',
+        }));
+      }
+
+      // 4) Floating Callout Pill above (or below if near top border)
+      const labelText = `🎯 ${pin.tag}${pin.zone ? '  [' + pin.zone + ']' : ''}`;
+      const pillW = Math.max(88, Math.round(labelText.length * 7.4 + 20));
+      const pillH = 24;
+      const placeBelow = by < 46;
+      const pillY = placeBelow ? (by + bh + 12) : (by - pillH - 12);
+      const pillX = Math.max(10, Math.min(SVG_W - pillW - 10, cx - pillW / 2));
+
+      const tipBaseY = placeBelow ? pillY : (pillY + pillH);
+      const tipApexY = placeBelow ? (by + bh + 3) : (by - 3);
+      const tipX = Math.max(pillX + 10, Math.min(pillX + pillW - 10, cx));
+
+      pinSvg.appendChild(createSvgEl('polygon', {
+        points: `${(tipX - 6).toFixed(1)},${tipBaseY.toFixed(1)} ${(tipX + 6).toFixed(1)},${tipBaseY.toFixed(1)} ${cx.toFixed(1)},${tipApexY.toFixed(1)}`,
+        fill: '#0f172a',
+        stroke: '#f43f5e',
+        'stroke-width': 1.6,
+      }));
+
+      pinSvg.appendChild(createSvgEl('rect', {
+        x: pillX.toFixed(1),
+        y: pillY.toFixed(1),
+        width: pillW,
+        height: pillH,
+        rx: 6,
+        fill: 'rgba(15, 23, 42, 0.95)',
+        stroke: '#f43f5e',
+        'stroke-width': 1.8,
+      }));
+
+      const txt = createSvgEl('text', {
+        x: (pillX + pillW / 2).toFixed(1),
+        y: (pillY + pillH / 2 + 0.5).toFixed(1),
+        fill: '#fef08a',
+        'font-family': "Consolas, 'JetBrains Mono', Arial, sans-serif",
+        'font-size': 12,
+        'font-weight': '800',
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      });
+      txt.textContent = labelText;
+      pinSvg.appendChild(txt);
     }
 
     function getActiveIntroTarget() {
@@ -1460,8 +2436,53 @@
       }
       if (!rawHash) return;
       const h = new URLSearchParams(rawHash);
-      // Only honor deep-link navigation when explicitly clicked from the Subsys Introduction dossier page
-      if (h.get('from') !== 'dossier') return;
+      const fromSrc = h.get('from');
+
+      if (fromSrc === 'tagsearch') {
+        const dwg = h.get('dwg') || '';
+        const sp = Number(h.get('sp') || 0);
+        const sub = h.get('sub') || '';
+        const tag = h.get('tag') || '';
+        const cat = Number(h.get('cat') || 0);
+        const zone = h.get('zone') || '';
+        const desc = h.get('desc') || '';
+        const boxParts = (h.get('box') || '').split(',').map(Number);
+        const validBox = boxParts.length === 4 && boxParts.every(n => !Number.isNaN(n)) ? boxParts : null;
+
+        // Open on clean 158-page Subsystem CAD sheet so coordinates match 100.0%
+        setMode('subsys', false);
+        if (sub && INDEX.subsystems[sub]) {
+          selectTarget('subsys', sub, null, null, true);
+        } else if (dwg && INDEX.drawings[dwg]) {
+          selectTarget('dwg', dwg, null, null, true);
+        }
+
+        if (tag && validBox) {
+          state.pinnedTagTarget = { tag, cat, zone, sub, dwg, sp, desc, box: validBox };
+          state.pendingTagZoomBox = validBox;
+          el('equipInput').value = tag;
+        }
+
+        if (dwg && state.matchedPages.length > 1) {
+          const fIdx = state.matchedPages.findIndex(p => p.dwg === dwg);
+          if (fIdx >= 0 && fIdx !== state.activePageIdx) {
+            loadMatchedPage(fIdx, false);
+          }
+        }
+
+        updatePinnedTagHud();
+        renderVectorMarkupSvg();
+        const activeSpec = state.matchedPages[state.activePageIdx];
+        const img = el('pidImage');
+        if (validBox && activeSpec && img.complete && img.naturalWidth > 0 && state.loadedImgUrl === getCleanBaseSheetUrl(activeSpec)) {
+          zoomToTagTarget(validBox);
+          state.pendingTagZoomBox = null;
+        }
+        return;
+      }
+
+      // Also honor deep-link navigation when explicitly clicked from the Subsys Introduction dossier page
+      if (fromSrc !== 'dossier') return;
 
       const m = h.get('mode');
       if (m && ['hydro', 'subsys', 'both'].includes(m)) setMode(m, false);
@@ -1534,6 +2555,8 @@
 
     function selectTarget(type, code, tpFilter = null, subFilter = null, keepExplicitMode = false) {
       state.target = { type, code, tpFilter, subFilter };
+      state.pinnedTagTarget = null;
+      state.pendingTagZoomBox = null;
       state.crossCheckOrig = false;
       state.origSource = 'auto';
       el('crossCheckOrigBtn').classList.remove('orig-active');
@@ -1563,6 +2586,7 @@
         }
       }
 
+      updatePinnedTagHud();
       updateUrlHash();
       recomputeMatchedPages(true);
     }
@@ -1571,6 +2595,8 @@
       state.target = null;
       state.matchedPages = [];
       state.equipHits = [];
+      state.pinnedTagTarget = null;
+      state.pendingTagZoomBox = null;
       state.loadedImgUrl = null;
       state.crossCheckOrig = false;
       el('crossCheckOrigBtn').classList.remove('orig-active');
@@ -1580,6 +2606,8 @@
       el('clearSearchBtn').style.display = 'none';
       el('subBar').classList.remove('visible');
       if (el('flowSvg')) el('flowSvg').innerHTML = '';
+      if (el('pinSvg')) el('pinSvg').innerHTML = '';
+      updatePinnedTagHud();
       el('stage').style.display = 'none';
       el('mobileFabBar').classList.remove('active');
       el('emptyState').style.display = 'flex';
@@ -2248,8 +3276,9 @@
         sBtn.classList.toggle('orig-active', curSrc === 'subsys');
       }
 
-      // Ensure Introduction button reflects the active System or Subsystem
+      // Ensure Introduction button & pinned tag HUD reflect the active sheet
       updateIntroButtonLabel();
+      updatePinnedTagHud();
 
       updateToolbarButtons();
 
@@ -2263,7 +3292,11 @@
       const img = el('pidImage');
       if (state.loadedImgUrl === targetUrl && img.complete && img.naturalWidth > 0) {
         renderVectorMarkupSvg();
-        if (state.pendingFocusBox) {
+        if (state.pendingTagZoomBox) {
+          zoomToTagTarget(state.pendingTagZoomBox);
+          state.pendingTagZoomBox = null;
+          state.pendingFocusBox = null;
+        } else if (state.pendingFocusBox) {
           zoomToNormBox(state.pendingFocusBox, 0.13);
           state.pendingFocusBox = null;
         }
@@ -2638,6 +3671,7 @@
       const svg = el('markupSvg');
       svg.innerHTML = '';
       if (el('flowSvg')) el('flowSvg').innerHTML = '';
+      if (el('pinSvg')) el('pinSvg').innerHTML = '';
       const spec = state.matchedPages[state.activePageIdx];
       if (!spec) return;
 
@@ -2779,6 +3813,9 @@
           class: 'equip-highlight' + (i === state.equipIdx ? ' current' : ''),
         }));
       });
+
+      // 6) PINNED TARGET BEACON (DEEP-LINKED FROM GLOBAL 158-P&ID TAG SEARCH)
+      renderPinnedTagSvg(spec);
     }
 
     function updateToolbarButtons() {
@@ -2874,27 +3911,48 @@
         return;
       }
 
-      const hpKey = String(spec.base_hydro_page);
-      if (PAGE_TAGS && PAGE_TAGS[hpKey]) {
-        const hits = [];
-        for (const item of PAGE_TAGS[hpKey]) {
-          if (item[0].includes(q)) {
-            hits.push({ box: [item[1], item[2], item[3], item[4]] });
+      const qNorm = q.replace(/[\s"\-]/g, '');
+      const hits = [];
+
+      // 1) Search joined multi-line circle/valve/instrument/piping tags from GLOBAL_TAGS on this drawing first
+      if (!GLOBAL_TAGS) await ensureGlobalTagsLoaded();
+      if (GLOBAL_TAGS && spec.dwg) {
+        const pIdx = GLOBAL_TAGS.pages.findIndex(p => p[1] === spec.dwg);
+        if (pIdx >= 0) {
+          const items = GLOBAL_TAGS.items;
+          for (let i = 0; i < items.length; i++) {
+            if (items[i][2] !== pIdx) continue;
+            if (gtTagU[i].includes(q) || (qNorm.length >= 2 && gtTagNorm[i].includes(qNorm))) {
+              hits.push({ box: [items[i][4], items[i][5], items[i][6], items[i][7]] });
+            }
           }
         }
-        state.equipHits = hits;
-      } else if (HAS_LOCAL_API) {
-        const res = await fetch(`/api/page_search?source=hydro&page=${spec.base_hydro_page}&q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        state.equipHits = data.hits || [];
       }
 
+      // 2) Fallback / supplement with raw single-line tokens from PAGE_TAGS if not already covered
+      const hpKey = String(spec.base_hydro_page);
+      if (PAGE_TAGS && PAGE_TAGS[hpKey]) {
+        for (const item of PAGE_TAGS[hpKey]) {
+          if (item[0].includes(q)) {
+            const bx = [item[1], item[2], item[3], item[4]];
+            const cx = (bx[0] + bx[2]) / 2, cy = (bx[1] + bx[3]) / 2;
+            const dup = hits.some(h => Math.hypot(((h.box[0] + h.box[2]) / 2) - cx, ((h.box[1] + h.box[3]) / 2) - cy) < 0.014);
+            if (!dup) hits.push({ box: bx });
+          }
+        }
+      } else if (!hits.length && HAS_LOCAL_API) {
+        const res = await fetch(`/api/page_search?source=hydro&page=${spec.base_hydro_page}&q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        hits.push(...(data.hits || []));
+      }
+
+      state.equipHits = hits;
       state.equipIdx = 0;
       if (state.equipHits.length > 0) {
         el('equipCount').textContent = `1/${state.equipHits.length}`;
         el('equipNextBtn').disabled = false;
         renderVectorMarkupSvg();
-        zoomToNormBox(state.equipHits[0].box, 0.08);
+        zoomToNormBox(state.equipHits[0].box, 0.08, false);
       } else {
         el('equipCount').textContent = '0';
         el('equipNextBtn').disabled = true;
@@ -3076,6 +4134,80 @@
 
       el('clearSearchBtn').onclick = clearTarget;
 
+      // Global 158-P&ID Equipment / Valve / Instrument / Piping Line Search events
+      const gtInput = el('globalTagInput');
+      const gtList = el('globalTagList');
+      let gtDebounceTimer = null;
+
+      gtInput.addEventListener('focus', () => {
+        ensureGlobalTagsLoaded();
+        if (gtInput.value.trim()) {
+          if (gtState.allMatches.length || gtState.query === gtInput.value.trim()) {
+            openGlobalTagPanel(true);
+          } else {
+            runGlobalTagSearch();
+          }
+        }
+      });
+
+      gtInput.addEventListener('input', () => {
+        clearTimeout(gtDebounceTimer);
+        const hasTxt = Boolean(gtInput.value.trim());
+        el('clearGlobalTagBtn').style.display = hasTxt ? 'inline-flex' : 'none';
+        if (!hasTxt) {
+          runGlobalTagSearch();
+          return;
+        }
+        gtDebounceTimer = setTimeout(runGlobalTagSearch, 60);
+      });
+
+      gtInput.addEventListener('keydown', (e) => {
+        if (!el('globalTagPanel').classList.contains('open') || !gtState.filteredMatches.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          const nextPos = Math.min(gtState.filteredMatches.length - 1, gtState.activeIdx + 1);
+          if (nextPos >= gtState.renderedCount) appendGlobalTagRows(GT_PAGE_SIZE);
+          gtState.activeIdx = nextPos;
+          gtList.querySelectorAll('.gt-row').forEach((n, idx) => n.classList.toggle('active', idx === gtState.activeIdx));
+          gtList.querySelector('.gt-row.active')?.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          gtState.activeIdx = Math.max(0, gtState.activeIdx - 1);
+          gtList.querySelectorAll('.gt-row').forEach((n, idx) => n.classList.toggle('active', idx === gtState.activeIdx));
+          gtList.querySelector('.gt-row.active')?.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const activeRow = gtList.querySelector(`.gt-row[data-pos="${Math.max(0, gtState.activeIdx)}"]`) || gtList.querySelector('.gt-row');
+          if (activeRow) {
+            const vkey = activeRow.dataset.vkey;
+            if (vkey) gtState.openedKeys.add(vkey);
+            activeRow.classList.add('visited');
+            const act = activeRow.querySelector('.gt-open-act');
+            if (act) act.textContent = '✓ Opened ↗';
+            window.open(activeRow.href, '_blank', 'noopener');
+          }
+        }
+      });
+
+      gtList.addEventListener('scroll', () => {
+        if (gtList.scrollTop + gtList.clientHeight >= gtList.scrollHeight - 180) {
+          appendGlobalTagRows(GT_PAGE_SIZE);
+        }
+      });
+
+      el('gtCountPill').onclick = () => openGlobalTagPanel(true);
+      el('minGlobalTagPanelBtn').onclick = () => setGlobalTagPanelMinimized(!gtState.minimized);
+      el('closeGlobalTagPanelBtn').onclick = () => closeGlobalTagPanel();
+      el('clearGlobalTagBtn').onclick = () => {
+        gtInput.value = '';
+        el('clearGlobalTagBtn').style.display = 'none';
+        runGlobalTagSearch();
+      };
+
+      window.addEventListener('resize', () => {
+        if (el('globalTagPanel')?.classList.contains('open')) positionGlobalTagPanel();
+      });
+
       document.querySelectorAll('.mode-btn').forEach(btn => {
         btn.onclick = () => setMode(btn.dataset.mode, true);
       });
@@ -3149,6 +4281,10 @@
         if (state.preserveTransformOnLoad) {
           state.preserveTransformOnLoad = false;
           applyTransform();
+        } else if (state.pendingTagZoomBox) {
+          zoomToTagTarget(state.pendingTagZoomBox);
+          state.pendingTagZoomBox = null;
+          state.pendingFocusBox = null;
         } else if (state.pendingFocusBox) {
           zoomToNormBox(state.pendingFocusBox, 0.12, true);
           state.pendingFocusBox = null;
@@ -3272,6 +4408,12 @@
           e.preventDefault();
           input.focus();
           input.select();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
+          e.preventDefault();
+          gtInput.focus();
+          gtInput.select();
           return;
         }
         if (document.activeElement.tagName === 'INPUT') return;
