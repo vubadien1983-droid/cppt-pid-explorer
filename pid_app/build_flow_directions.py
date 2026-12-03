@@ -654,22 +654,49 @@ def clean_and_split_polylines(raw_polys, cues):
     return pipe_chains, loops, pkg_tiein_pts
 
 
-def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_pts=None):
+def solve_full_sheet_flow(sub_inputs, cues):
     """
-    V4 Process Flow Solver across all 60 Systems / 167 Subsystems:
-      - Restores all 5.6x11.6 pt CAD process pipe flow arrows (never dropped by opposing Tees).
-      - Bridges pipe-crossing jumpers (preventing false 4-way welds & pruning complete PDIT impulse loops).
-      - Couples hidden wave-break continuations (~ ... ~, e.g. 1 1/2"-DF-54014-B1) with continuous flow.
-      - Recognizes oval/rect inline components (FG Sight Glass, SPFN Flame Arrestors) with 2-port continuity.
-      - Honors Tie-in Points (TP hexagons & Vendor Package Borders) + Kirchhoff Tee conservation.
-      - Eliminates standalone floating non-piping bars (M1 vessel covers) & tainted LG bridle stubs (K1A/K1B).
+    V6 Full-Sheet Unified Process Flow Solver -> Per-Subsystem Projection:
+      1) Combines ALL subsystems on a P&ID sheet into ONE unified full-sheet hydraulic graph
+         so pipes crossing red battery-limit boundary flags (e.g. V-1302 -> 2"-L-13010-J4N -> VB-13011
+         -> 2"-DP-47017-JS2 -> TO CLOSED DRAIN HEADER on 00022-01) are solved end-to-end from inlet
+         to outlet BEFORE projecting directions back onto each individual subsystem!
+      2) Preserves all V5 guarantees: true geometric midpoint deduplication, zero 180-deg foldbacks,
+         tight centerline offpage attachment, 8..330 px inline valve/symbol/wave-break coupling,
+         100% check-valve & CAD arrow compliance, and Kirchhoff conservation at interior joints.
+    sub_inputs: dict { sub_code: (pipe_chains, loops, pkg_tiein_pts) }
+    Returns: dict { sub_code: [streamline_dict, ...] }
     """
-    if not pipe_chains:
-        return []
+    pipe_chains = []
+    chain_owners = []
+    loops = []
+    pkg_tiein_pts = []
 
-    pkg_tiein_pts = pkg_tiein_pts or []
-    sys_num = sub_code.split("-")[1] if "-" in sub_code else ""
-    is_drain_vent_sub = (sys_num in DEDICATED_DRAIN_VENT_SUBS)
+    for sc, (sc_chains, sc_loops, sc_tieins) in sub_inputs.items():
+        for ch in (sc_chains or []):
+            pipe_chains.append(ch)
+            chain_owners.append(sc)
+        for lp in (sc_loops or []):
+            bx0, by0, bx1, by1 = lp["bbox"]
+            # Deduplicate identical vessel / off-page loops traced by multiple subsystems on the same sheet
+            if not any(
+                ex["kind"] == lp["kind"]
+                and abs(ex["bbox"][0] - bx0) < 12.0
+                and abs(ex["bbox"][1] - by0) < 12.0
+                and abs(ex["bbox"][2] - bx1) < 12.0
+                and abs(ex["bbox"][3] - by1) < 12.0
+                for ex in loops
+            ):
+                loops.append(lp)
+        if sc_tieins:
+            pkg_tiein_pts.extend(sc_tieins)
+
+    if not pipe_chains:
+        return {}
+
+    def is_dv_sub_code(sc_name):
+        s_num = sc_name.split("-")[1] if "-" in sc_name else ""
+        return s_num in DEDICATED_DRAIN_VENT_SUBS
 
     SNAP = 13.5
     nodes = []
@@ -781,9 +808,12 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             v = get_or_add_node(*sub_pts[-1])
             if u == v and length < 36.0:
                 continue
+            sc_owner = chain_owners[ch_id]
             branches.append({
                 "u": u, "v": v, "pts": sub_pts, "len": length,
                 "chain_id": ch_id,
+                "owners": {sc_owner},
+                "is_dv_sub": is_dv_sub_code(sc_owner),
                 "vc_score": 0.0,
                 "arrow_score": 0.0,
                 "end_arrow_score": 0.0,
@@ -794,7 +824,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             })
 
     if not branches:
-        return []
+        return {}
 
     def branch_geom_midpoint(pt_seq):
         if len(pt_seq) == 2:
@@ -810,7 +840,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             acc += sl
         return pt_seq[len(pt_seq) // 2]
 
-    # Deduplicate double-drawn / back-and-forth branches using TRUE geometric midpoint (fixes 2-point segment bug!)
+    # Deduplicate double-drawn / overlapping branches using TRUE geometric midpoint (preserving ALL subsystem owners!)
     uniq = []
     uniq_mids = []
     for br in branches:
@@ -825,11 +855,13 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
                 dup_idx = u_idx
                 break
         if dup_idx is not None:
+            uniq[dup_idx]["owners"].update(br["owners"])
+            uniq[dup_idx]["is_dv_sub"] = uniq[dup_idx]["is_dv_sub"] or br["is_dv_sub"]
             continue
         uniq.append(br)
         uniq_mids.append(mid)
 
-    # Also drop any short redundant collinear sub-segment lying directly on top of a longer branch
+    # Also drop any short redundant collinear sub-segment lying directly on top of a longer branch of the SAME subsystem
     filtered_uniq = []
     for i_b, br in enumerate(uniq):
         if len(br["pts"]) == 2 and br["len"] < 140.0:
@@ -840,7 +872,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             tx_b, ty_b = dx_b / lb, dy_b / lb
             covered = False
             for j_b, other in enumerate(uniq):
-                if i_b == j_b or other["len"] <= br["len"] + 6.0:
+                if i_b == j_b or other["len"] <= br["len"] + 6.0 or not br["owners"].issubset(other["owners"]):
                     continue
                 # Check if p0, pm, p1 all lie within 4.2 px of a parallel segment of `other`
                 if (
@@ -1274,13 +1306,14 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             if (du == 1 and dv >= 2) or (dv == 1 and du >= 2):
                 leaf = u if du == 1 else v
                 trunk = v if du == 1 else u
+                is_dv_br = br["is_dv_sub"]
                 is_protected_anchor = (
                     leaf in node_offpage
                     or leaf in node_equip
                     or leaf in node_inline_sym
                     or leaf in node_tiein
                     or leaf in node_bunkering_or_src
-                    or (is_drain_vent_sub and leaf in node_flare_or_drain_sink)
+                    or (is_dv_br and leaf in node_flare_or_drain_sink)
                 )
                 # Exception: atmospheric gooseneck vent exiting TOP of SPFN inline_sym to VENT TO SAFE LOCATION!
                 if leaf in node_flare_or_drain_sink and trunk in node_inline_sym:
@@ -1294,7 +1327,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
                     changed = True
                     continue
 
-                if not is_drain_vent_sub and leaf in node_flare_or_drain_sink:
+                if not is_dv_br and leaf in node_flare_or_drain_sink:
                     alive[idx_b] = False
                     tainted_dead_nodes.add(trunk)
                     changed = True
@@ -1313,7 +1346,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             deg_now[br["v"]] += 1
 
     for idx_b, br in enumerate(branches):
-        if not alive[idx_b] or not br["has_nc"] or has_explicit_cad_flow(br) or br["has_any_lineno"]:
+        if not alive[idx_b] or not br["has_nc"] or has_explicit_cad_flow(br) or br["has_any_lineno"] or len(br["pts"]) < 3:
             continue
         u_alt = (deg_now[br["u"]] >= 2) or (br["u"] in node_equip)
         v_alt = (deg_now[br["v"]] >= 2) or (br["v"] in node_equip)
@@ -1499,6 +1532,8 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             "v": run_v,
             "pts": run_pts,
             "len": run_len,
+            "members": members,
+            "is_dv_sub": any(active_branches[b_i]["is_dv_sub"] for b_i, _ in members),
             "vc_score": vc_total,
             "arrow_score": arrow_total,
             "end_arrow_score": end_arrow_total,
@@ -1507,7 +1542,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
         })
 
     if not line_runs:
-        return []
+        return {}
 
     # ==========================================================================
     # STEP 4: SOLVE LINE-RUN DIRECTIONS + INLINE SYMBOLS + HIDDEN BREAKS + KIRCHHOFF TEES
@@ -1666,7 +1701,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
                 hint += 28.0
             if node_flow_out[u] > 0 and node_flow_in[u] == 0:
                 hint -= 28.0
-            if is_drain_vent_sub:
+            if lr.get("is_dv_sub"):
                 if v_on_header and not u_on_header:
                     hint += 28.0
                 elif u_on_header and not v_on_header:
@@ -1797,7 +1832,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
         out.append(cleaned[-1])
         return out
 
-    streamlines = []
+    page_flows = defaultdict(list)
     for lr in line_runs:
         has_cad_ev = (abs(lr["vc_score"]) > 1.0 or abs(lr["arrow_score"]) > 1.0 or abs(lr["end_arrow_score"]) > 1.0)
         if lr["len"] < (8.0 if has_cad_ev else 20.0):
@@ -1811,30 +1846,62 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             bh_c = max(p[1] for p in pts) - min(p[1] for p in pts)
             if max(bw_c, bh_c) < 1100.0:
                 continue
+
         if lr["bidir"]:
-            streamlines.append({
-                "pts": [[round(p[0] / SVG_W, 4), round(p[1] / SVG_H, 4)] for p in pts],
-                "bidir": True,
-                "len_px": round(lr["len"], 1),
-            })
-            continue
-
-        sc = lr.get("dir_score", 0.0)
-        if abs(sc) > 1e-4:
-            forward = (sc > 0)
+            forward = True
         else:
-            dx = pts[-1][0] - pts[0][0]
-            dy = pts[-1][1] - pts[0][1]
-            forward = (dx >= 0) if abs(dx) >= abs(dy) else (dy >= 0)
+            sc_val = lr.get("dir_score", 0.0)
+            if abs(sc_val) > 1e-4:
+                forward = (sc_val > 0)
+            else:
+                dx = pts[-1][0] - pts[0][0]
+                dy = pts[-1][1] - pts[0][1]
+                forward = (dx >= 0) if abs(dx) >= abs(dy) else (dy >= 0)
 
-        final_pts = pts if forward else list(reversed(pts))
-        streamlines.append({
-            "pts": [[round(p[0] / SVG_W, 4), round(p[1] / SVG_H, 4)] for p in final_pts],
-            "bidir": False,
-            "len_px": round(lr["len"], 1),
-        })
+        ordered_members = lr["members"] if forward else [(b_i, not fwd) for b_i, fwd in reversed(lr["members"])]
+        run_owners = sorted({ow for b_i, _ in ordered_members for ow in active_branches[b_i]["owners"]})
 
-    return streamlines
+        for ow in run_owners:
+            cur_pts = []
+            cur_len = 0.0
+
+            def flush_sub_run():
+                nonlocal cur_pts, cur_len
+                if len(cur_pts) >= 2 and cur_len >= (8.0 if has_cad_ev else 12.0):
+                    simp = simplify_collinear(cur_pts)
+                    if len(simp) >= 2:
+                        page_flows[ow].append({
+                            "pts": [[round(p[0] / SVG_W, 4), round(p[1] / SVG_H, 4)] for p in simp],
+                            "bidir": bool(lr["bidir"]),
+                            "len_px": round(cur_len, 1),
+                        })
+                cur_pts = []
+                cur_len = 0.0
+
+            for b_i, fwd in ordered_members:
+                br = active_branches[b_i]
+                if ow not in br["owners"]:
+                    flush_sub_run()
+                    continue
+                b_pts = br["pts"] if fwd else list(reversed(br["pts"]))
+                if not cur_pts:
+                    cur_pts.extend(b_pts)
+                elif math.hypot(cur_pts[-1][0] - b_pts[0][0], cur_pts[-1][1] - b_pts[0][1]) <= SNAP + 2.5:
+                    if math.hypot(cur_pts[-1][0] - b_pts[0][0], cur_pts[-1][1] - b_pts[0][1]) < 3.5:
+                        cur_pts.extend(b_pts[1:])
+                    else:
+                        cur_pts.extend(b_pts)
+                else:
+                    flush_sub_run()
+                    cur_pts.extend(b_pts)
+                cur_len += br["len"]
+            flush_sub_run()
+
+    return dict(page_flows)
+
+
+def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_pts=None):
+    return solve_full_sheet_flow({sub_code: (pipe_chains, loops, pkg_tiein_pts or [])}, cues).get(sub_code, [])
 
 
 def main():
@@ -1852,13 +1919,14 @@ def main():
         pno = int(sp_str)
         page = doc[pno - 1]
         cues = extract_page_cad_cues(page)
-        page_flows = {}
+        sub_inputs = {}
         for sc, sdata in sp_data.get("subsystems", {}).items():
             raw_polys = sdata.get("polys", [])
             pipe_chains, loops, pkg_tiein_pts = clean_and_split_polylines(raw_polys, cues)
-            streams = solve_subsystem_flow_on_page(sc, pipe_chains, loops, cues, pkg_tiein_pts)
+            sub_inputs[sc] = (pipe_chains, loops, pkg_tiein_pts)
+        page_flows = solve_full_sheet_flow(sub_inputs, cues)
+        for sc, streams in page_flows.items():
             if streams:
-                page_flows[sc] = streams
                 total_sub_instances += 1
                 total_streams += len(streams)
                 total_bidir += sum(1 for s in streams if s["bidir"])
