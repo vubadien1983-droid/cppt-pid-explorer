@@ -430,7 +430,9 @@ def split_foldbacks_non_destructive(pts):
         return []
     out_chains = []
     cur = [pts[0], pts[1]]
-    for p in pts[2:]:
+    n_pts = len(pts)
+    for idx_p in range(2, n_pts):
+        p = pts[idx_p]
         if math.hypot(p[0] - cur[-1][0], p[1] - cur[-1][1]) < 1.2:
             continue
         ax, ay = cur[-2]
@@ -440,10 +442,15 @@ def split_foldbacks_non_destructive(pts):
         lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
         if lu > 1e-3 and lv > 1e-3:
             dot = (ux * vx + uy * vy) / (lu * lv)
-            if dot < -0.985:
-                if lv < 4.0:
+            if dot < -0.94:
+                # 1) Tiny terminal pen-lift hook or corner overshoot <= 22 px along lv
+                if lv <= 22.0 and lu > lv * 1.25:
+                    if idx_p == n_pts - 1:
+                        continue
+                    cur[-1] = p
                     continue
-                if lu < 4.0:
+                # 2) Short corner overshoot <= 22 px along lu before reversing into main run lv
+                if lu <= 22.0 and lv > lu * 1.25:
                     cur[-1] = p
                     continue
                 out_chains.append(cur)
@@ -789,18 +796,84 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
     if not branches:
         return []
 
+    def branch_geom_midpoint(pt_seq):
+        if len(pt_seq) == 2:
+            return ((pt_seq[0][0] + pt_seq[1][0]) * 0.5, (pt_seq[0][1] + pt_seq[1][1]) * 0.5)
+        tot = sum(math.hypot(pt_seq[m + 1][0] - pt_seq[m][0], pt_seq[m + 1][1] - pt_seq[m][1]) for m in range(len(pt_seq) - 1))
+        half = tot * 0.5
+        acc = 0.0
+        for m in range(len(pt_seq) - 1):
+            sl = math.hypot(pt_seq[m + 1][0] - pt_seq[m][0], pt_seq[m + 1][1] - pt_seq[m][1])
+            if acc + sl >= half and sl > 1e-6:
+                f = (half - acc) / sl
+                return (pt_seq[m][0] + f * (pt_seq[m + 1][0] - pt_seq[m][0]), pt_seq[m][1] + f * (pt_seq[m + 1][1] - pt_seq[m][1]))
+            acc += sl
+        return pt_seq[len(pt_seq) // 2]
+
+    # Deduplicate double-drawn / back-and-forth branches using TRUE geometric midpoint (fixes 2-point segment bug!)
     uniq = []
+    uniq_mids = []
     for br in branches:
-        mid = br["pts"][len(br["pts"]) // 2]
-        if any(
-            {br["u"], br["v"]} == {ub["u"], ub["v"]}
-            and abs(br["len"] - ub["len"]) < 18.0
-            and math.hypot(mid[0] - ub["pts"][len(ub["pts"]) // 2][0], mid[1] - ub["pts"][len(ub["pts"]) // 2][1]) < 12.0
-            for ub in uniq
-        ):
+        mid = branch_geom_midpoint(br["pts"])
+        dup_idx = None
+        for u_idx, ub in enumerate(uniq):
+            if (
+                {br["u"], br["v"]} == {ub["u"], ub["v"]}
+                and abs(br["len"] - ub["len"]) < 20.0
+                and math.hypot(mid[0] - uniq_mids[u_idx][0], mid[1] - uniq_mids[u_idx][1]) < 14.0
+            ):
+                dup_idx = u_idx
+                break
+        if dup_idx is not None:
             continue
         uniq.append(br)
-    branches = uniq
+        uniq_mids.append(mid)
+
+    # Also drop any short redundant collinear sub-segment lying directly on top of a longer branch
+    filtered_uniq = []
+    for i_b, br in enumerate(uniq):
+        if len(br["pts"]) == 2 and br["len"] < 140.0:
+            p0, p1 = br["pts"][0], br["pts"][1]
+            pm = uniq_mids[i_b]
+            dx_b, dy_b = p1[0] - p0[0], p1[1] - p0[1]
+            lb = math.hypot(dx_b, dy_b) or 1.0
+            tx_b, ty_b = dx_b / lb, dy_b / lb
+            covered = False
+            for j_b, other in enumerate(uniq):
+                if i_b == j_b or other["len"] <= br["len"] + 6.0:
+                    continue
+                # Check if p0, pm, p1 all lie within 4.2 px of a parallel segment of `other`
+                if (
+                    poly_min_dist_to_pt(other["pts"], p0[0], p0[1]) <= 4.2
+                    and poly_min_dist_to_pt(other["pts"], pm[0], pm[1]) <= 4.2
+                    and poly_min_dist_to_pt(other["pts"], p1[0], p1[1]) <= 4.2
+                ):
+                    for s_k in range(len(other["pts"]) - 1):
+                        ox1, oy1 = other["pts"][s_k]
+                        ox2, oy2 = other["pts"][s_k + 1]
+                        ol = math.hypot(ox2 - ox1, oy2 - oy1)
+                        if ol >= 8.0 and abs((ox2 - ox1) / ol * tx_b + (oy2 - oy1) / ol * ty_b) >= 0.96:
+                            d_m, _, _, _ = pt_seg_proj(pm[0], pm[1], ox1, oy1, ox2, oy2)
+                            if d_m <= 4.2:
+                                covered = True
+                                break
+                if covered:
+                    break
+            if covered:
+                continue
+        filtered_uniq.append(br)
+    branches = filtered_uniq
+
+    node_deg_raw = defaultdict(int)
+    node_horiz_inc = defaultdict(bool)
+    for br in branches:
+        if not br["is_funnel_ear"]:
+            node_deg_raw[br["u"]] += 1
+            node_deg_raw[br["v"]] += 1
+            if abs(br["pts"][1][0] - br["pts"][0][0]) >= abs(br["pts"][1][1] - br["pts"][0][1]):
+                node_horiz_inc[br["u"]] = True
+            if abs(br["pts"][-1][0] - br["pts"][-2][0]) >= abs(br["pts"][-1][1] - br["pts"][-2][1]):
+                node_horiz_inc[br["v"]] = True
 
     # Classify nodes: Off-Page, Equipment, Inline Symbol (FG, SPFN...), Instrument Bubble, Drain/Vent, Tie-In Point
     node_offpage = {}
@@ -815,6 +888,22 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
     for lp_idx, lp in enumerate(loops):
         bx0, by0, bx1, by1 = lp["bbox"]
         bcx, bcy = (bx0 + bx1) * 0.5, (by0 + by1) * 0.5
+        if lp["kind"] == "offpage":
+            # Strictly attach ONLY horizontal pipe endpoints aligned with the pentagon centerline (never passing vertical headers!)
+            half_h = max(8.5, (by1 - by0) * 0.50)
+            for n_i, (nx, ny) in enumerate(nodes):
+                if not node_horiz_inc[n_i]:
+                    continue
+                if abs(ny - bcy) <= half_h and ((bx0 - 15.0 <= nx <= bx0 + 18.0) or (bx1 - 18.0 <= nx <= bx1 + 15.0)):
+                    role = lp.get("role")
+                    if role is None and lp.get("arrow_vec") is not None:
+                        avx, avy = lp["arrow_vec"]
+                        to_box_x, to_box_y = bcx - nx, bcy - ny
+                        role = "sink" if (to_box_x * avx + to_box_y * avy >= 0) else "source"
+                    if role:
+                        node_offpage[n_i] = role
+            continue
+
         pad_x = 14.0 if lp["kind"] in ("inst_loop", "inline_sym") else 22.0
         pad_y = 14.0 if lp["kind"] in ("inst_loop", "inline_sym") else 20.0
         for n_i, (nx, ny) in enumerate(nodes):
@@ -823,24 +912,10 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
                     node_inst.add(n_i)
                 elif lp["kind"] == "inline_sym":
                     node_inline_sym[n_i] = f"sym_{lp_idx}"
-                elif lp["kind"] == "offpage":
-                    role = lp.get("role")
-                    if role is None and lp.get("arrow_vec") is not None:
-                        avx, avy = lp["arrow_vec"]
-                        to_box_x, to_box_y = bcx - nx, bcy - ny
-                        role = "sink" if (to_box_x * avx + to_box_y * avy >= 0) else "source"
-                    if role:
-                        node_offpage[n_i] = role
                 elif lp["kind"] == "drain":
                     node_flare_or_drain_sink.add(n_i)
                 elif lp["kind"] == "equip":
                     node_equip[n_i] = lp_idx
-
-    node_deg_raw = defaultdict(int)
-    for br in branches:
-        if not br["is_funnel_ear"]:
-            node_deg_raw[br["u"]] += 1
-            node_deg_raw[br["v"]] += 1
 
     offpage_boxes = [lp["bbox"] for lp in loops if lp["kind"] == "offpage"]
 
@@ -1056,14 +1131,35 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
             _, _, obx, oby = node_to_br_end[nb][0]
             xb, yb = nodes[nb]
             gap = math.hypot(xb - xa, yb - ya)
-            if not (24.0 <= gap < best_gap):
+            if not (8.0 <= gap < best_gap):
                 continue
             gx, gy = (xb - xa) / gap, (yb - ya) / gap
             # Outward vector from na must point at nb (+gx,+gy), outward vector from nb must point at na (-gx,-gy)!
-            if oax * gx + oay * gy < 0.988 or obx * (-gx) + oby * (-gy) < 0.988:
+            if oax * gx + oay * gy < 0.985 or obx * (-gx) + oby * (-gy) < 0.985:
                 continue
             d_perp = abs((xb - xa) * (-oay) + (yb - ya) * oax)
-            if d_perp > 2.8:
+            if d_perp > 3.2:
+                continue
+            # Ensure no perpendicular branch of THIS subsystem passes right between na and nb (e.g. 4-way cross Tee)!
+            mx_g, my_g = (xa + xb) * 0.5, (ya + yb) * 0.5
+            crosses_own_perp = False
+            for br_chk in branches:
+                if br_chk["u"] in (na, nb) or br_chk["v"] in (na, nb):
+                    continue
+                for s_k in range(len(br_chk["pts"]) - 1):
+                    px1, py1 = br_chk["pts"][s_k]
+                    px2, py2 = br_chk["pts"][s_k + 1]
+                    pl = math.hypot(px2 - px1, py2 - py1)
+                    if pl < 8.0:
+                        continue
+                    if abs((px2 - px1) / pl * gx + (py2 - py1) / pl * gy) < 0.35:
+                        d_c, t_c, _, _ = pt_seg_proj(mx_g, my_g, px1, py1, px2, py2)
+                        if d_c <= gap * 0.55 + 4.0 and 0.0 <= t_c <= 1.0:
+                            crosses_own_perp = True
+                            break
+                if crosses_own_perp:
+                    break
+            if crosses_own_perp:
                 continue
             # Ensure gap doesn't cross straight through an equipment vessel body of this subsystem
             crosses_vessel = False
@@ -1295,8 +1391,9 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
     next_link = {}
     for n_i, incs in node_inc.items():
         if len(incs) == 2:
-            (b1, e1, _, _), (b2, e2, _, _) = incs
-            if b1 != b2:
+            (b1, e1, dx1, dy1), (b2, e2, dx2, dy2) = incs
+            # Never link a 180-deg hairpin foldback (two branches leaving n_i along the same ray, dot > 0.70)!
+            if b1 != b2 and (dx1 * dx2 + dy1 * dy2) <= 0.70:
                 s1 = branch_hard_lock(active_branches[b1]) * (+1.0 if e1 == "v" else -1.0)
                 s2 = branch_hard_lock(active_branches[b2]) * (+1.0 if e2 == "u" else -1.0)
                 if s1 * s2 >= -10.0:
@@ -1583,14 +1680,112 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
         if not progressed:
             break
 
+    # Final Kirchhoff Continuity Guarantee on Interior Pipe Joints:
+    # A plain interior pipe joint (not offpage, not equip, not inline_sym, not tiein, not source/sink)
+    # CANNOT spontaneously create flow (<-- o -->, flow_in==0) or destroy flow (--> o <--, flow_out==0)!
+    def lr_is_forward(lr_obj):
+        sc_v = lr_obj.get("dir_score", 0.0)
+        if abs(sc_v) > 1e-4:
+            return sc_v > 0
+        dx_v = lr_obj["pts"][-1][0] - lr_obj["pts"][0][0]
+        dy_v = lr_obj["pts"][-1][1] - lr_obj["pts"][0][1]
+        return (dx_v >= 0) if abs(dx_v) >= abs(dy_v) else (dy_v >= 0)
+
+    def lr_evidence_strength(lr_obj):
+        return (
+            abs(lr_obj["vc_score"]) * 3.0
+            + abs(lr_obj["arrow_score"] + lr_obj["end_arrow_score"]) * 2.0
+            + abs(lr_obj.get("dir_score", 0.0))
+            + lr_obj["len"] * 0.005
+        )
+
+    boundary_nodes = (
+        set(node_offpage.keys())
+        | set(node_equip.keys())
+        | set(node_inline_sym.keys())
+        | node_tiein
+        | node_bunkering_or_src
+        | node_flare_or_drain_sink
+        | set(hidden_partner.keys())
+    )
+
+    for _ in range(8):
+        fixed_any = False
+        node_runs = defaultdict(list)
+        for r_i, lr in enumerate(line_runs):
+            if lr["bidir"]:
+                continue
+            node_runs[lr["u"]].append((r_i, "u"))
+            node_runs[lr["v"]].append((r_i, "v"))
+
+        for n_i, inc_runs in node_runs.items():
+            if len(inc_runs) < 2 or n_i in boundary_nodes:
+                continue
+            # Also check if n_i tees onto the middle of another passing line_run!
+            on_passing_run = any(
+                r_j not in {ri for ri, _ in inc_runs}
+                and poly_min_dist_to_pt(line_runs[r_j]["pts"], *nodes[n_i]) <= SNAP
+                for r_j in range(len(line_runs))
+            )
+            if on_passing_run:
+                continue
+
+            in_cnt = 0
+            out_cnt = 0
+            for r_i, ek in inc_runs:
+                fwd = lr_is_forward(line_runs[r_i])
+                enters = (fwd and ek == "v") or (not fwd and ek == "u")
+                if enters:
+                    in_cnt += 1
+                else:
+                    out_cnt += 1
+
+            if (in_cnt == 0 and out_cnt >= 2) or (out_cnt == 0 and in_cnt >= 2):
+                # Pick the weakest incident run that does NOT carry a check valve or explicit CAD arrow
+                flippable = [
+                    (lr_evidence_strength(line_runs[r_i]), r_i, ek)
+                    for r_i, ek in inc_runs
+                    if abs(line_runs[r_i]["vc_score"]) < 10.0 and abs(line_runs[r_i]["arrow_score"]) < 10.0
+                ]
+                if flippable:
+                    flippable.sort(key=lambda z: z[0])
+                    _, flip_ri, flip_ek = flippable[0]
+                    # If in_cnt == 0 (all exiting), make flip_ri ENTER n_i; if out_cnt == 0 (all entering), make flip_ri EXIT n_i!
+                    want_enter = (in_cnt == 0)
+                    want_fwd = (want_enter and flip_ek == "v") or (not want_enter and flip_ek == "u")
+                    line_runs[flip_ri]["dir_score"] = +25.0 if want_fwd else -25.0
+                    line_runs[flip_ri]["locked"] = True
+                    fixed_any = True
+        if not fixed_any:
+            break
+
     def simplify_collinear(pt_list):
         if len(pt_list) <= 2:
             return pt_list
-        out = [pt_list[0]]
-        for k in range(1, len(pt_list) - 1):
+        # First pass: eliminate any residual 180-deg hairpin spikes
+        cleaned = [pt_list[0]]
+        for p in pt_list[1:]:
+            if math.hypot(p[0] - cleaned[-1][0], p[1] - cleaned[-1][1]) < 1.0:
+                continue
+            if len(cleaned) >= 2:
+                ax, ay = cleaned[-2]
+                bx, by = cleaned[-1]
+                ux, uy = bx - ax, by - ay
+                vx, vy = p[0] - bx, p[1] - by
+                lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+                if lu > 1e-3 and lv > 1e-3 and (ux * vx + uy * vy) / (lu * lv) < -0.94:
+                    if lv <= lu:
+                        continue
+                    cleaned[-1] = p
+                    continue
+            cleaned.append(p)
+        if len(cleaned) <= 2:
+            return cleaned
+        out = [cleaned[0]]
+        for k in range(1, len(cleaned) - 1):
             ax, ay = out[-1]
-            bx, by = pt_list[k]
-            cx, cy = pt_list[k + 1]
+            bx, by = cleaned[k]
+            cx, cy = cleaned[k + 1]
             ux, uy = bx - ax, by - ay
             vx, vy = cx - bx, cy - by
             lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
@@ -1599,7 +1794,7 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
                 if dot > 0.9985:
                     continue
             out.append((bx, by))
-        out.append(pt_list[-1])
+        out.append(cleaned[-1])
         return out
 
     streamlines = []
@@ -1608,6 +1803,14 @@ def solve_subsystem_flow_on_page(sub_code, pipe_chains, loops, cues, pkg_tiein_p
         if lr["len"] < (8.0 if has_cad_ev else 20.0):
             continue
         pts = simplify_collinear(lr["pts"])
+        if len(pts) < 2:
+            continue
+        # Skip multi-piece closed vessel/column/equipment shell outlines (e.g. V-1202, V-1302, V-2202, V-5201)
+        if lr["u"] == lr["v"] and not has_cad_ev and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= 22.0:
+            bw_c = max(p[0] for p in pts) - min(p[0] for p in pts)
+            bh_c = max(p[1] for p in pts) - min(p[1] for p in pts)
+            if max(bw_c, bh_c) < 1100.0:
+                continue
         if lr["bidir"]:
             streamlines.append({
                 "pts": [[round(p[0] / SVG_W, 4), round(p[1] / SVG_H, 4)] for p in pts],

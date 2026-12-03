@@ -1781,7 +1781,7 @@
 
         fetch('/api/index', { method: 'HEAD' }).then(r => { if (r.ok) HAS_LOCAL_API = true; }).catch(() => {});
         fetch('./data/page_tags.json').then(r => r.ok ? r.json() : null).then(d => { PAGE_TAGS = d; }).catch(() => {});
-        fetch('./data/subsys_flow.json?v=5').then(r => r.ok ? r.json() : null).then(d => {
+        fetch('./data/subsys_flow.json?v=6').then(r => r.ok ? r.json() : null).then(d => {
           FLOW_DATA = d;
           if (state.matchedPages.length) renderVectorMarkupSvg();
         }).catch(() => {});
