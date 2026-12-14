@@ -408,11 +408,12 @@ def main():
     global ENGINE
     os.makedirs(STATIC_DIR, exist_ok=True)
     port = int(os.environ.get("PID_PORT", "8765"))
+    host = os.environ.get("PID_HOST", "0.0.0.0")
     print("Loading P&ID Index & PDF Engine...")
     ENGINE = PIDEngine()
     meta = ENGINE.index["meta"]
     print(f"Loaded: {meta['unique_drawings']} drawings | {meta['unique_subsystems']} subsystems | {meta['unique_tps']} hydrotest packages")
-    server = ThreadingHTTPServer(("127.0.0.1", port), PIDRequestHandler)
+    server = ThreadingHTTPServer((host, port), PIDRequestHandler)
     url = f"http://127.0.0.1:{port}"
     print(f"\n>>> P&ID Markup Viewer running at: {url} <<<\n")
     if "--no-browser" not in sys.argv:
